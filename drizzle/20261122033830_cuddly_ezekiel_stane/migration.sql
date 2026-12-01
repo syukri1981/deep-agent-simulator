@@ -1,0 +1,1 @@
+ALTER TABLE `agents` ADD `is_retired` integer DEFAULT false NOT NULL;

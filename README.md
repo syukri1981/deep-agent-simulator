@@ -1,0 +1,394 @@
+# RATIH — RAdius agenTIc Harness
+
+> A self-hosted, single-workspace **AI-enterprise operations console**: a three-dimensional office of AI bot-employees — with personas, skills and models — that delivers real projects through a seven-phase SDLC, tracks finance and audit truthfully, and may touch external systems **only through a human-approved, one-shot tool harness**.
+
+[![License](https://img.shields.io/badge/license-proprietary-lightgrey)](LICENSE)
+[![Stack](https://img.shields.io/badge/stack-Next.js%2016%20%C2%B7%20React%2019%20%C2%B7%20TypeScript-black)](#tech-stack)
+
+Internal product of **PT Radius Data Solusi**. The deployed app, Docker image and environment variables use the **RADOF-Ai** brand (`radof-ai`, `TOOLSPACE_ROOT`, `radof-tool`, `radof-mcp`); the repository, package and database files use **ratih**. They are the same system.
+
+---
+
+## Table of contents
+
+- [What this is](#what-this-is)
+- [Feature map](#feature-map)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Running with Docker](#running-with-docker)
+- [Scripts](#scripts)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+  - [Layering and dependency direction](#layering-and-dependency-direction)
+  - [Reading: one workspace DTO](#reading-one-workspace-dto)
+  - [Writing: guarded server actions](#writing-guarded-server-actions)
+  - [AI provider boundary and the local fallback](#ai-provider-boundary-and-the-local-fallback)
+  - [Controlled tool harness](#controlled-tool-harness)
+  - [Approval loop](#approval-loop)
+- [Data model](#data-model)
+- [Security model](#security-model)
+- [Project structure](#project-structure)
+- [Verification status and known findings](#verification-status-and-known-findings)
+- [Roadmap and milestones](#roadmap-and-milestones)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
+
+## What this is
+
+RATIH is a deliberately **opinionated simulation running on real discipline**. Bots are not decoration: they hold titles, ranks, skills and models; they run stands-ups, open projects, write reports and hold meetings; their work rolls up into the same ledgers, audit trails and notification inbox a human organization would keep.
+
+The same rigor is applied to the bots' hands. The **controlled tool harness** is the only path by which a bot (or a remote caller) may affect anything outside the database: every write-class tool stops at an authenticated human, executes at most once, and leaves append-only evidence. There is no hidden second executor.
+
+What this is **not**:
+
+- ❌ Not a multi-tenant SaaS. One deployment = **one workspace** with one shared, case-folded login (by design — see [Security model](#security-model)).
+- ❌ Not an autonomous-agent swarm. Bots never approve their own work; writes require a human decision through the harness.
+- ❌ Not a provider wrapper. With no API keys configured it still runs — a deterministic **local assistant** answers from recorded workspace facts, labelled `local assistant`, never from invented records.
+
+## Feature map
+
+| Area | What you get | Route |
+| --- | --- | --- |
+| **Office** | 3D voxel office (three.js); bots walk between rooms, meetings and the cafeteria; floor-plan editor; bot models from `public/glb/` | `/` |
+| **CEO console / Agents** | Roster, personas, skills, models (provider + key slot + headers + UA), directives, environment lifecycle (clean enterprise transition), owner-CEO direct tool console | `/agents` |
+| **Chat** | Per-bot sessions with steering memory; skills-aware system prompts; rank-scoped context documents; verified deep links; append-only feedback votes | `/` (office panel), `/chats` |
+| **Chat tool gates** | Per-session, per-tool grants: which tools an owner may enable inside a model's chat loop | `/chat-tool-gates` |
+| **Tool approvals** | The human decision surface for pending tool requests (also reachable from e-mail and Telegram) | `/tool-approvals`, `/tool-approvals/[requestId]` |
+| **Dashboard** | Project portfolio, lifecycle panel, verification panel, admin | `/dashboard` |
+| **Management** | Kanban, Gantt and Scrum views over the same tasks/sprints; seven SDLC phases; five management styles (PRINCE2, PMBOK/Waterfall, Agile/Scrum, Hybrid, Lean/Kanban) | `/management` |
+| **Organization** | Live org chart; bot-to-bot meetings (`discussion`, `urgent summon`, `smallTalk`) authorised by rank rules | `/organization` |
+| **Contexts** | Rank-scoped Markdown documents (audience = most junior rank allowed to read) | `/contexts` |
+| **Skills** | Skill catalogue with definitions injected into prompts | `/skills` |
+| **Finance** | Budgets, append-only cost and revenue ledgers, labour derived from recorded sprints, least-squares ±1σ forecast (always a range), IDR minor units | `/finance` |
+| **AI Calls** | Telemetry for every provider attempt: redacted headers, provider-reported usage, optional CEO-confirmed body capture | `/ai-calls` |
+| **Audit** | Seven append-only trails normalised into one read-only list with CSV export and a retention-archive (never deletes) | `/audit`, `/audit/actor/[key]` |
+| **Notifications** | Per-bot inbox (read/dismiss) + external fan-out via Telegram, Discord, WhatsApp and e-mail with delivery log | `/notifications` |
+| **Visitors & Tour** | Visitor badges, access codes with expiry, public `/tour` with a guest gate | `/visitors`, `/tour` |
+| **Employee view** | Human employee sign-in at `/employee` (workspace ID + employee ID + password), forced first password change, third-person 3D workstation beside their assigned bot, bot-scoped chat (no tools), read-only open tasks and optional voice turns | `/employee` |
+| **Smart workstation** | Same employee credentials/session; a private editable 5 m × 5 m 3D room (separate from `/office` and `/employee`, with no shared presence), the same RATIH orchestrator, a voxel human and three customizable voxel-fairy avatars; use the dedicated 2D/3D floorplan editor with a live 3D preview beside the 2D plan; add/delete and drag furniture, adjust X/Y/Z position and rotation, and give every monitor/TV its own sandboxed HTML, isolated HTTP(S) URL, or Mermaid content; employee-scoped room/panel preferences plus task, bot-inbox, Gmail, Jira MCP and Agent Swarm panels with explicit integration states | `/smart-workstation` and `/smart-workstation/floorplan` |
+| **Guide** | The in-app architecture guide (Mermaid diagrams, kept in sync with the code) | `/guide` |
+| **Floorplan** | Interactive office floor plan | `/floorplan` |
+| **Account** | Shared-workspace account, password change, theme | `/account` |
+
+Public routes: `/login`, `/tour`, `/tour/gate`, `/api/health`, `/api/mcp` (bearer-gated at the app layer, not by the middleware), `/api/notify/*` (self-authenticating webhooks — each route verifies its channel secret/signature), `/employee` + `/api/employee/*`, and `/smart-workstation` plus `/smart-workstation/floorplan` (the employee gate and its APIs render/return closed unless `EMPLOYEE_VIEW_ENABLED=1`, and every employee page/API re-checks the database session). Everything else requires a staff session — **including the tool-approval review page and its POST**: the sign-off decision is taken by an authenticated workspace member, never by a link alone, and demo mode (`AUTH_DISABLED=1`) is deliberately excluded from approving tool mutations.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js 16.4 (App Router, React Server Components, Server Actions) + React 19 |
+| Language | TypeScript (strict), path alias `@/*` → `src/*` |
+| UI | Tailwind CSS 4, lucide-react, CSS theme switching, three.js (office scene), Mermaid (guide) |
+| Data | SQLite/libSQL via `@libsql/client` + Drizzle ORM (driver: `drizzle-orm/libsql`); migrations in `drizzle/` (52 tables, see [data model](#data-model)) |
+| AI providers | OpenAI, Anthropic, Google, OpenCode — pluggable per model, keys from the environment only |
+| Tooling protocols | Model Context Protocol via `@modelcontextprotocol/sdk` (`/api/mcp` HTTP, `npm run mcp:stdio` stdio) |
+| Notifications | Telegram (grammY), Discord, WhatsApp (Cloud API / Twilio), SMTP/Nodemailer e-mail |
+| Validation | Zod at ingress, hand-written bounded parsers in the tool harness |
+| Runtime | Node.js ≥ 20 (Docker: `node:20-alpine`; development verified on Node 22) |
+
+## Quick start
+
+### Prerequisites
+
+- Node.js ≥ 20 and npm ≥ 10
+- No database server required — SQLite/libSQL is embedded by default (or point `TURSO_DATABASE_URL` at Turso).
+
+### Setup
+
+```bash
+npm ci --ignore-scripts   # or: npm install --ignore-scripts
+cp .env.example .env       # then edit; see "Configuration" below
+npm run db:migrate         # apply drizzle/ migrations (the app also self-migrates on first use)
+npm run dev                # http://localhost:3000 → redirected to /login
+```
+
+On **first run** the workspace seeds itself (models, skills, roster, office slots, demo projects, SDLC backfill) the first time it reads its records. A fresh workspace requires an explicit bootstrap password:
+
+```dotenv
+WORKSPACE_INITIAL_PASSWORD=replace-with-a-strong-one-time-password   # 12–1024 chars, removed after provisioning
+```
+
+Use `AUTH_DISABLED=1` only for a disposable demo database — it turns off sessions and `/` becomes unauthenticated (advisory gates remain, but the app refuses clean-start/retention writes and AI body capture while disabled). Never point it at real data.
+
+### Employee view (optional, off by default)
+
+Employees are the humans who work at the simulated company — one human is registered against exactly one bot on the agent console (owner-CEO only), and signs in at `/employee` or `/smart-workstation` with the same **workspace ID** (`RWS-XXXXXXXX`, non-secret, shown on `/account`), **employee ID** (uuid v4, lowercase) and password. First sign-in forces a permanent password change. `/employee/<employeeId>/workstation` remains the 3D office view with a plain-text chat (no tools, no deep links, no staff routes) and a read-only list of the pair's open tasks. `/smart-workstation` uses the same employee session in its independent private virtual room, with RATIH task and bot-inbox snapshots plus account-scoped room and panel preferences. The linked `/smart-workstation/floorplan` editor uses only that employee's private room data: furniture/accessories can be added or removed, and every item can be directly dragged to a new position in the top-down 2D plan, with a live 3D preview alongside it and matching Y/facing rotation; X/Y/Z position and rotation are editable in the inspector; every item has a 0–360° floor-facing rotation control plus X/Y/Z rotation fields. Each monitor/TV stores its own passive sandboxed HTML document/fragment, isolated HTTP(S) URL, or Mermaid diagram; safe inline CSS and rich semantic/SVG markup are retained, and diagrams scale to the display. Existing layouts convert legacy quarter-turn rotations and shared screen content during load, and subsequent saves use per-item display content. A department manager can connect existing Agent Swarm agents, set per-agent harness/model choices, and revoke links; department scope is checked server-side. Task dispatch is disabled by default until an operator independently verifies that the isolated Agent Swarm runtime enforces a read-only worker policy, then explicitly enables `AGENT_SWARM_ADVISORY_DISPATCH_ENABLED=1`. Dispatch also requires a mapped department lead, at least three mapped workers, and three distinct worker model IDs. The flag is an operator attestation, not an enforcement mechanism. Worker containers must already exist in the isolated Agent Swarm runtime. If Agent Swarm is unavailable or dispatch is disabled, managers can use the RATIH-local human handoff queue: assign bounded instructions to an active same-department employee, who can acknowledge and complete them in the workstation. Local handoffs are not run by AI, are never auto-replayed to Agent Swarm, and are scoped to the employee session. Gmail and Jira MCP remain explicit **setup required** states because their read-only source adapters are not implemented yet; no sample items are represented as live data. Mailpit remains a local development SMTP fixture only. Employees can walk the shared floor (W/A/S/D, drag to look, first- or third-person); their assistant accompanies them, and while signed in they — and their bot — appear live and in sync for staff on the main office console and other signed-in employees. Closing the tab withdraws the avatar within seconds (heartbeats expire after ~15s).
+
+Enable it explicitly; a flag that is off has no side effects:
+
+```dotenv
+EMPLOYEE_VIEW_ENABLED=1
+# EMPLOYEE_SESSION_TTL_DAYS=7   # integer 1–30, default 7; applied at session creation
+```
+
+Fail-closed by design: the routes 404/refuse when the flag is off, the employee session is a separate principal from staff auth (separate cookie `radof-employee-session`, revocable, live re-read from the database), the URL must match the signed-in employee, and deactivating the account revokes every live session immediately. Registration, password reset and deactivation append to the employee account event log. See `docs/prompts/20261126T091708Z-employee-view.md` for the binding spec.
+
+**Voice chat.** The workstation chat supports full voice turns via the browser's Web Speech API — no server round-trip for audio, no per-minute cost. Tap the mic, speak, and the interim transcript renders live in the input; on silence the final transcript auto-sends (or, with **Confirm before send** on — the default — the bot reads back "You said: … Send?" and you answer yes/no by voice (`yes`/`ya`/`iya` vs `no`/`tidak`/`enggak`) or tap the on-screen buttons). **Speak replies** (also on by default) reads the assistant's answer aloud via the browser's speech synthesis, capped at ~600 characters. Voice language follows the browser by default, with an Auto / English / Bahasa Indonesia override; the active language shows while listening, and a "voice active" pill appears in the 3D HUD. Voice audio is processed by the browser vendor — accepted knowingly; the transcript posts as an ordinary chat message (existing 2,000-character cap, rate limiting and employee-principal checks all apply, and no audio is ever stored). Needs Chrome or Edge (or a `webkitSpeechRecognition` browser) over HTTPS or localhost; Firefox shows a disabled mic with an explanation. Esc cancels listening (keeping what you said as a draft) and stops read-aloud. See `docs/prompts/20261127T055916Z-employee-voice-chat.md`.
+
+### Verify
+
+```bash
+npm run typecheck   # tsc --noEmit — passes on this commit
+npm run lint        # eslint .       — passes on this commit
+npm run build       # production build — passes on this commit (26 pages, 17 API routes)
+npm start           # serve the build; /api/health returns {"ok":true}
+```
+
+> `npm test` runs the Node test suite through `scripts/register-app-loader.mjs`. Test fixtures remain excluded from the production image; the loader is shipped for the read-only `radof-tool` CLI.
+
+## Running with Docker
+
+```bash
+docker compose up --build            # app on :3000, SQLite in the `radof-db` named volume
+docker compose --profile dev up      # additionally starts Mailpit (SMTP sink, inbox on :8025)
+```
+
+The image is a packaging boundary, **not a trust bypass**:
+
+- Three stages: `deps` (production deps), `build` (full build), `runner` (non-root `radof`, no shell).
+- `read_only: true` root filesystem, `cap_drop: ALL`, `no-new-privileges`, `tmpfs /tmp` (64 MB), only port 3000 published, healthcheck on `/api/health`.
+- Secrets enter **only** at runtime via environment/`.env` — never in layers; the image starts empty and refuses file tooling when `TOOLSPACE_ROOT` is absent.
+- `/toolspace` is the **only** directory the `files.*` capability may touch, bind-mounted from `RADOF_TOOL_HOST_DIR` (defaults to the isolated `./toolspace-dev`). Never mount the repository, home directory, host root, Docker socket or application secrets there.
+- `docker compose` requires `package-lock.json` for `npm ci`; it was missing from the upstream commit and is restored in this branch.
+
+## Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Next.js dev server on port 3000 |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run typecheck` / `npm run lint` | `tsc --noEmit` / `eslint .` |
+| `npm run db:generate` / `npm run db:migrate` | Drizzle-kit: generate a migration from schema changes / apply migrations |
+| `npm run glb:generate` | Regenerate the voxel-bot GLB assets (`scripts/generate-voxel-bot.mjs`) |
+| `npm run radof-tool` | **Read-only operator CLI** over the harness: `health`, `tools list`, `requests list`, `request show <id>`, `audit show <id>` — never writes, never invents identity |
+| `npm run mcp:stdio` | Local stdio MCP server exposing the built-in tools (same orchestrator as `/api/mcp`) |
+| `npm run mcp:token` | Mint an HMAC-signed, bot-bound MCP bearer: `npm run mcp:token -- --agent-id <id>` |
+| `npm test` | Node test suite (`tests/*.test.mjs`) using the TypeScript/alias loader in `scripts/register-app-loader.mjs` |
+| `npm run qa:seed-tool-request` / `qa:show-tool-request` | Local harness QA helpers using the same app loader |
+
+## Configuration
+
+Everything is environment-driven and documented inline in [`.env.example`](.env.example) — treat it as the canonical reference. The non-negotiable rules:
+
+1. **Secrets are runtime-only** — never in the image, git, the database or client bundles.
+2. **Capability flags default off** and must be exactly `1`. A flag that is off has no side effects: `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_FILES_ENABLED`, `TOOL_DATABASE_ENABLED`, `TOOL_CLI_ENABLED`, `TOOL_HTTP_ENABLED`, `TOOL_MEDIA_ENABLED`.
+3. **Fail closed** — a missing or weak (`< 32` char) secret disables its capability rather than falling back: `APPROVAL_TOKEN_SECRET`, `COMMAND_TOKEN_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `GUEST_GRANT_SECRET` (prod), `MCP_AUTH_SECRET`, `WORKSPACE_INITIAL_PASSWORD` bootstrap.
+4. **`AUTH_DISABLED=1`** is a demo escape hatch, outside production, with the restrictions listed in `.env.example`.
+5. **Model keys** live in slots (`OPENAI_API_KEY`, `OPENAI_API_KEY_2`, …); a model row stores only the *slot name*, never the key.
+
+Most-used variables (details in `.env.example`):
+
+| Group | Variables |
+| --- | --- |
+| Database | `DATABASE_URL` (default `file:./ratih-ai.db`), `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (remote libSQL) |
+| AI providers | `OPENAI_API_KEY[_2..3]`, `ANTHROPIC_API_KEY[_2]`, `GEMINI_API_KEY[_2]`, `OPENCODE_API_KEY[_2]`, `OPENCODE_PAYG_API_KEY[_2]` |
+| Tool harness | `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_*_ENABLED`, `TOOLSPACE_ROOT`, `RADOF_TOOL_HOST_DIR`, `APPROVAL_TOKEN_SECRET`, `TOOL_APPROVER_EMAILS`, `APP_URL` |
+| Telegram M3 | `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (≥32), `TOOL_APPROVER_TELEGRAM_IDS` (numeric user ids — never usernames) |
+| Other channels | `DISCORD_*`, `WHATSAPP_*` (or `TWILIO_*`), `EMAIL_*` / `RESEND_API_KEY` / `SENDGRID_API_KEY` / `POSTMARK_API_KEY`, `COMMAND_TOKEN_SECRET` |
+| Verification | `RASQ_BASE_URL`, `RASQ_TIMEOUT_MS`, `TOOL_RASQ_AI_ENDPOINT` (unset = links-only mode, no verdicts recorded) |
+| MCP | `MCP_AUTH_SECRET` (rotates to revoke all bot tokens), `MCP_AGENT_TOKEN` |
+
+## Architecture
+
+### Layering and dependency direction
+
+```mermaid
+flowchart TD
+  B["Browser<br/>office · dashboards · consoles"] --> R["src/app — RSC pages, layouts,<br/>server actions (actions.ts), API routes"]
+  R --> L["src/lib — server-only domain services<br/>(policy, orchestration, SDLC, finance, audit, ai, tooling/)"]
+  L --> D["src/db — Drizzle schema + seed/migrate<br/>(schema.ts, index.ts, seed.ts)"]
+  D --> S[("SQLite / libSQL")]
+  B -. never imports .-> L
+```
+
+- `src/lib/**` modules import `server-only`; the client bundle never sees them.
+- Domain services never import `src/app` or `src/components`. Shared workspace DTO types live in `src/lib/types.ts`.
+- Authorization is **re-checked on the server for every write**; the `radof-project-role` cookie selects a simulated view, never an identity. Rank rules (`src/lib/project-policy.ts`, `hierarchy.ts`) decide who may open/archive projects, move SDLC phases, call meetings and read context documents.
+- Migrations are the only DDL path: `drizzle-kit generate` produces `drizzle/<timestamp>_<name>/` (SQL + snapshot), applied by `drizzle-kit migrate` or by the runtime self-migrator on first workspace access.
+
+### Reading: one workspace DTO
+
+Pages render from `getWorkspace()` (`src/lib/data.ts`) — a single, composed read model. There are no per-page bespoke queries scattered through the UI; filters, pagination and normalisation happen in `src/lib` (e.g. `audit.ts` normalises seven trails, caps at 1,000 rows per trail, 25 per page).
+
+### Writing: guarded server actions
+
+`src/app/actions.ts` (~2,600 lines) is the only write surface for the staff console. Each action: resolves the session → re-reads the linked active owner-CEO and rank → validates input → applies the domain policy → writes → appends to `project_activity` / audit tables. Nothing "succeeds" silently; every refusal is a specific, user-readable error.
+
+### AI provider boundary and the local fallback
+
+```mermaid
+flowchart LR
+  U["chat · stand-up · meeting · SDLC report"] --> B["callProvider() — src/lib/ai.ts<br/>the ONE provider boundary"]
+  B --> R{"key for this model's slot?"}
+  R -->|yes| P["OpenAI / Anthropic / Google / OpenCode<br/>native tool calls honoured"]
+  R -->|no / error| F["localAnswer() / localDiscussion()<br/>deterministic, from recorded facts"]
+  B --> T["recordAiCall() — redacted headers,<br/>provider usage, optional capped body"]
+  T --> A[("ai_calls — append-only telemetry")]
+```
+
+- Prompts are composed in layers (`prompt-layers.ts`): master prompt → role → persona → assigned skills and their definitions → rank-filtered context documents → relevant recorded facts.
+- Every attempt (success, HTTP error, timeout, missing key) lands exactly one row in `ai_calls` (`ai-calls.ts`); `/ai-calls` reads the table, never re-runs the call. Headers are allowlist-redacted; bodies are stored only when the owner-CEO explicitly enables capture, truncated to the configured cap.
+- The local fallback is a feature: the workspace is demonstrable offline, and every record-backed claim in a fallback reply is labelled as such.
+
+### Controlled tool harness
+
+The harness (`src/lib/tooling/`) is the only path to external effects. It is **code-owned, not configuration-owned**:
+
+- **Static registry** (`registry.ts`) — 17 tools, no runtime registration API:
+  `files.list/read/create/update/move/archive` (rooted at `/toolspace`), `db.projects.list/get`, `db.tasks.list/create/update`, `db.phases.update` (with a hard deny-list: `auth_users`, `auth_sessions`, `ai_models`, `approval_requests`, `remote_execution_jobs`, `notification_log`, `notifications`, `audit_runs`, `audit_archive_marks`, `ai_calls`, `tool_execution_*`), `cli.run` (no shell; `cwd` confined to the workspace root; optional `TOOL_CLI_ALLOWLIST`), `http.browse` / `http.request` (http/https only — loopback and private ranges are blocked unless `TOOL_HTTP_ALLOW_PRIVATE=1`; bodies capped at 32 KB and truncated — SSRF-guarded), `media.render_chart` / `media.generate_image`. Each tool declares `risk: read|write|destructive`, an `approval` mode, `timeoutMs` and a `maxResultBytes` cap (16 KB – 64 KB).
+- **One orchestrator** (`orchestrator.ts`) validates the envelope, checks arguments against JSON-schema + prototype-pollution guards, enforces idempotency keys, applies the authorization predicate **twice** (queue entry and pre-execution), and records an event for every transition (`tool_execution_events` is append-only, hashes only).
+- **MCP access** uses the same orchestrator: `/api/mcp` (bearer, HMAC-signed bot tokens minted by `npm run mcp:token`, rotatable via `MCP_AUTH_SECRET`) and `npm run mcp:stdio` for local clients. Rate-limited (`mcp-rate-limit.ts`).
+- **Read-only operator CLI** (`npm run radof-tool`) inspects health, registered policy and individual requests; it cannot approve, execute or write.
+
+### Approval loop
+
+```mermaid
+flowchart TD
+  A["Tool call from chat or MCP"] --> B{"harness + flags on?"}
+  B -->|no| C["Plain reply, unchanged path"]
+  B -->|yes| D["Advertise granted tools only<br/>from the static registry"]
+  D --> E{"risk"}
+  E -->|read| F["Run inline; result ≤ 50,000 bytes<br/>fed back into the same turn"]
+  E -->|write| G["Persist awaiting_approval<br/>nothing executed"]
+  G --> H["Signed 24h challenge;<br/>only SHA-256 hashes stored"]
+  H --> I["Approval e-mail / Telegram buttons"]
+  I --> J["Human decision<br/>authenticated POST + CSRF"]
+  J --> K{"bearer, audience, hash,<br/>policy, status still valid?"}
+  K -->|no| L["Fail closed: 401 / 403 / 409 / 410"]
+  K -->|yes| M["Compare-and-set → runs exactly once"]
+  M --> N["succeeded | failed + event trail"]
+```
+
+Key properties: challenges expire in **24 h**, bearers exist only in the outbound message, arguments are hash-bound at decision time, approver identity is **server-resolved** (the Telegram approver must appear in `TOOL_APPROVER_TELEGRAM_IDS`; e-mail approvers in `TOOL_APPROVER_EMAILS`), and the one executor is `POST /api/tool-approvals/[requestId]` — the CEO chat's "decide" button, the e-mail links and the Telegram callbacks all funnel there.
+
+## Data model
+
+52 tables (`src/db/schema.ts`), grouped by responsibility. Append-only tables are marked †.
+
+| Group | Tables |
+| --- | --- |
+| Identity & access | `auth_users`, `auth_sessions`, `visitors` |
+| Employee workstation | `employee_accounts`, `employee_sessions`, `employee_account_events`†, `employee_presence`, `employee_workstation_preferences`, `employee_fallback_tasks` |
+| Swarm coordination | `agent_swarm_mappings`, `orchestration_events`† |
+| Roster & agents | `ai_models`, `skills`, `agents`, `agent_skills`, `dress_code_days`, `app_state` |
+| Chat & memory | `chat_messages`, `chat_sessions`, `chat_memories`, `chat_feedback`†, `assistant_settings` |
+| Delivery / SDLC | `projects`, `project_members`, `tasks`, `project_phases`, `project_reports`†, `project_status_requests`, `project_activity`†, `project_sprints`, `project_sprint_snapshots`†, `scrum_notes`† |
+| Finance | `project_budgets`, `finance_entries`†, `revenue_entries`† (IDR, integer minor units) |
+| Knowledge & meetings | `context_documents`, `meetings`† |
+| Notifications & approvals | `notifications`, `notification_log`†, `approval_requests`, `remote_execution_jobs` |
+| Tool harness | `tool_execution_requests`, `tool_approvals` (single-use), `tool_execution_events`†, `tool_telegram_updates` |
+| Audit & telemetry | `audit_runs`†, `audit_archive_marks`†, `ai_calls`† |
+| Verification (RASQ) | `verification_links`, `verification_snapshots`, `verification_snapshot_runs` |
+| Lifecycle | `enterprise_resets`† |
+
+Schema changes: edit `src/db/schema.ts` → `npm run db:generate` → review the SQL under `drizzle/` → `npm run db:migrate`. Never hand-edit applied migrations; snapshots must stay consistent with the SQL. The runtime migrator applies pending folders automatically on first workspace access (failures are logged, not thrown, so a read-only boot does not crash).
+
+## Security model
+
+| Control | Implementation |
+| --- | --- |
+| Staff session | `radof-session` cookie = opaque id; revocable rows in `auth_sessions` with `userAgentHash`; bootstrap via `WORKSPACE_INITIAL_PASSWORD`; shared case-folded login with one unique operator (`auth_users_single_operator_idx`) |
+| Edge gate | `src/proxy.ts` middleware: allow-list of public paths; everything else redirects to `/login`; `AUTH_DISABLED=1` bypasses outside production only |
+| Rank/role rules | Re-read server-side on every action (`project-policy.ts`, `hierarchy.ts`); the operator cookie only selects the simulated view |
+| Tool approvals | 24 h signed challenge; SHA-256 hashes only at rest; arguments hash bound at decision; CAS status transition; single executor; per-request event trail |
+| Webhook security | Telegram: `X-Telegram-Bot-Api-Secret-Token` compared before body read; WhatsApp: HMAC over raw body (`WHATSAPP_APP_SECRET`); Discord: Ed25519 public key; all via `notifications/webhook-security.ts` |
+| Deny-list | Tool DB adapter refuses sensitive tables (see [harness](#controlled-tool-harness)); `files.*` confined to `TOOLSPACE_ROOT`, resolved server-side |
+| Telemetry hygiene | `ai_calls` redacts headers to an allowlist; body capture is opt-in, capped and labelled |
+| Audit integrity | Seven trails, append-only; retention **marks** rows (`audit_archive_marks`) — nothing is ever deleted; CSV export is generated from the same query |
+| Demo mode | `AUTH_DISABLED=1` — unauthenticated, advisory gates, clean-start/retention/body-capture writes refused; disposable databases only |
+| Employee sessions | Separate principal (`radof-employee-session` cookie), opaque token, scrypt passwords, forced first change, live DB re-read, atomic revoke on deactivate/reset, per-IP sign-in limit, URL ⇔ principal match; `/smart-workstation` shares this same principal and uses an allowlisted return destination |
+| Smart workstation | Employee preferences are account-scoped; Agent Swarm manager operations resolve manager, target employee and bot department server-side; external API key stays in server environment; task dispatch is fail-closed behind an operator attestation; RATIH fallback handoffs are same-department, session-bound, size-limited and monotonic; Smart Workstation renders an isolated private room and does not publish or poll shared-office presence; room settings are bounded and employee-account-scoped; task bodies are not stored in the orchestration event trail |
+| Dependencies | `package-lock.json` is committed (restored here); Docker builds with `npm ci`, image runs non-root, read-only |
+
+## Project structure
+
+```
+├── Dockerfile · compose.yaml      # 3-stage image; non-root, read-only, healthchecked
+├── drizzle/                       # 33 migration folders (SQL + snapshot) — apply with db:migrate
+├── glb/ → public/glb/             # avatar/bot sources → served assets (npm run glb:generate)
+├── scripts/                       # radof-tool (read-only CLI), radof-mcp (stdio MCP), QA helpers
+├── src/
+│   ├── proxy.ts                   # session gate (middleware) — public path allow-list
+│   ├── app/                       # (staff) route group: 26 pages + actions.ts + auth-actions.ts
+│   │   └── api/                   # 15 route handlers: chat, scrum, meetings, mcp, notify/*, employee/chat,
+│   │                              # tool-approvals, tools, audit/export, health
+│   ├── components/                # per-domain consoles (agents, management, office, finance, …)
+│   ├── db/                        # schema.ts · index.ts (client) · seed.ts (self-migrate + demo seed)
+│   └── lib/                       # server-only domain services (see Architecture)
+├── toolspace-dev/                 # local, ISOLATED tool root for development (never use for prod data)
+└── .env.example                   # canonical, commented environment reference
+```
+
+Inside the app, `/guide` renders the living architecture guide (Mermaid diagrams for the data flow, approval loop, audit, finance, SDLC styles, context assembly) — when you change a flow, change the guide with it.
+
+## Verification status and known findings
+
+Verified on **2026-11-26** against commit `e132615` + this branch's additions (Node v22.22.3, npm 10.9.8):
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | ✅ passes |
+| `npm run lint` | ✅ passes |
+| `npm run build` | ✅ passes — 26 pages, 17 API routes, `ƒ Proxy` middleware |
+| Boot smoke (flag `EMPLOYEE_VIEW_ENABLED=1`, scratch DB) | ✅ `/api/health` 200; `/employee` gate 200; unauthenticated workstation/password redirect to `/employee`; cookie + `mustChangePassword` → forced change (chat 403); after change → workstation 200 rendering employee + bot; chat GET creates thread, POST answers (local fallback) with `owner_id` NULL; staff-owned `emp-*` thread → 404; staff-format session id → 400; flag off → `/employee` disabled notice, API 404; deactivation revokes access immediately |
+| `npm start` + `GET /api/health` | ✅ `{"ok":true}`; `/` 307 → `/login`; `/login` 200 |
+
+Verified again on **2026-11-27** on branch `arena/17afcb97-ratih` (Node v22.22.3, npm 10.9.8; `npm ci --ignore-scripts` from clean `node_modules`):
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | ✅ passes |
+| `npm run lint` | ✅ passes |
+| `npm run build` | ✅ passes — route table unchanged (26 pages, 17 API routes); voice code confirmed in the client bundle (`.next/static/chunks/*`) |
+| Boot smoke, flag off (scratch DB) | ✅ `/employee` 200 with the disabled notice; `GET`/`POST /api/employee/chat` → `404 {"error":"Not found."}` |
+| Boot smoke, flag on (scratch DB) | ✅ `/employee` gate renders (workspace ID + sign-in); unauthenticated `/employee/<uuid>/workstation` redirects to `/employee`; migration applies clean on an empty scratch DB |
+| `Voice-01`…`Voice-09` | ⏳ manual browser scenarios — require Chrome/Edge (Firefox as negative control) and a microphone; not executable in this CI-less workspace. See `docs/change-requests/20261127T055917Z-employee-view-test-scenarios.md` §18 — run them before release. |
+
+Smart workstation verification on **2026-11-27** (Node v22.22.3, npm 10.9.8; current branch):
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` / `npm run lint` | ✅ both pass |
+| `npm test` | ✅ 16 tests pass (preference compatibility, per-display HTML/URL content and transform bounds, matched 2D/3D yaw, top-down drag bounds, return-target allowlist, department scope, pinned Agent Swarm adapter contracts, dispatch default-off behavior, and local fallback input/state transitions) |
+| `DATABASE_URL=file:/tmp/ratih-smart-room-interactive.db npm run db:migrate` | ✅ all migrations apply on a fresh scratch database, including workstation room preferences, active-mapping uniqueness, fallback queue, and interactive room layout/display migration `20261128210837_slippery_nick_fury` |
+| `npm run build` | ✅ passes — 27 pages and 20 API routes; existing Turbopack dynamic-filesystem tracing warnings remain in tool adapters |
+| Boot smoke, `EMPLOYEE_VIEW_ENABLED=1` | ✅ `/smart-workstation` and `/employee` return 200; smart login has its closed `returnTo` value; preferences, swarm, and fallback APIs reject unauthenticated requests with 401; `/api/health` returns `{"ok":true}` |
+| Private floorplan route smoke | ✅ `/smart-workstation/floorplan` returns the employee-session redirect when anonymous; preference PATCH remains unauthorized without the employee session |
+| 2D drag/display rendering walkthrough | ⏳ unit coverage verifies bounded drag translation for every default room item; no authenticated browser walkthrough was available to manually exercise the side-by-side 3D preview, pointer dragging, rotation controls, URL embedding, or large-display HTML/Mermaid rendering |
+| Authenticated manager/employee fallback walkthrough | ⏳ not run; disposable preview has no seeded employee credentials. Local create/read/acknowledge/complete path is covered by bounded-input/state-transition unit tests, but requires a browser test with manager and employee sessions before release |
+| External integration smoke | ⏳ no live Agent Swarm runtime, Gmail OAuth or Jira MCP server configured; Gmail/Jira remain setup-required, Agent Swarm mapping/model controls need operator environment setup, dispatch stays disabled pending a verified runtime read-only policy, and the RATIH-local manual handoff queue is designed to work without the external service |
+
+Findings from the review, in decreasing severity:
+
+1. **`package-lock.json` was missing** while `Dockerfile`, `compose.yaml` and any `npm ci` flow hard-require it (`COPY package.json package-lock.json ./` fails the build outright). **Restored on this branch** (`npm install` on 2026-11-26; `npm ci --ignore-scripts` now succeeds). If you regenerate the lockfile, keep both files in sync.
+2. **Test/app loader availability.** This change adds the missing `tests/` harness entry and moves the shared TypeScript/alias loader to `scripts/register-app-loader.mjs`; package scripts and the Docker runtime now reference the shipped loader. Tests remain excluded from the production image.
+3. **No CI.** `.github/workflows` does not exist; branch protection, required checks and secret scanning are unconfigured. The repo now has issue/PR templates (this branch) to support one.
+4. **Database filename drift**: `.env.example` sets `file:./ratih-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./ratih.db`. Harmless (env wins) but confusing — pick one.
+5. **`next.config.ts` carries a personal tunnel origin** (`donated-untrue-hydroxide.ngrok-free.dev`) in `allowedDevOrigins`. Dev-only, but it should be env-driven or removed before exposing a deployed instance.
+6. **No `engines`** in `package.json`; Docker pins Node 20, development warns on ESLint 9.39.4 (deprecated) — pin `node >=20` and refresh the ESLint major when convenient.
+7. **LICENSE is a single line** (`COPYRIGHT © 2026 PT Radius Data Solusi`) — fine for proprietary, but make the all-rights-reserved intent explicit.
+8. **IDR formatting**: money is integer rupiah (no minor unit in circulation) — deliberate; keep every finance amount a `bigint`-safe integer, never a float.
+9. **`AUTH_DISABLED=1`** is honoured in production-adjacent paths; the banner only helps if read — do not ship it enabled.
+
+## Roadmap and milestones
+
+Naming follows the code's own milestone tags (Dockerfile header, `.env.example`, `tooling/`):
+
+- **M1 — Harness core**: static registry, orchestrator, policy v1, persistence, event trail, MCP transports (`/api/mcp`, `mcp:stdio`), read-only `radof-tool` (PR D). ✅ in tree
+- **M2 — Approvals & packaging**: signed 24 h e-mail challenges, CAS transitions, 3-stage Dockerfile hardening, compose stack. ✅ in tree
+- **M3 — Telegram approvals**: webhook ingress with secret-token verification, approver allow-list, callback dedupe table. ✅ in tree
+- **Verification — Option C (RASQ-Ai)**: pull-based evidence ingestion into `verification_*`; links-only mode when `RASQ_BASE_URL` is unset. ✅ in tree
+- **Change management**: all new work flows through the agentic change-request process in [`docs/agentic-change-request-workflow.md`](docs/agentic-change-request-workflow.md) — including the option to run the harness itself as the execution layer.
+
+## Contributing
+
+1. Open a **Change Request** from [`.github/ISSUE_TEMPLATE/change-request.md`](.github/ISSUE_TEMPLATE/change-request.md).
+2. Follow the agentic workflow in [`docs/agentic-change-request-workflow.md`](docs/agentic-change-request-workflow.md) — triage → plan (mini-ADR) → implementation → verification → human approval → merge. In-repo prompt and CR artifacts are UTC datetime-prefixed per [`docs/document-versioning.md`](docs/document-versioning.md).
+3. Non-negotiables: `npm run typecheck && npm run lint && npm run build` green; no secrets in the diff; migrations generated, never hand-written; `/guide` and this README updated when a flow changes; write tools stay behind the harness.
+4. Use conventional-style commits (`feat:`, `fix:`, `docs:`…), one logical change per commit, and reference the change-request number in the PR.
+
+## License
+
+© 2026 PT Radius Data Solusi. All rights reserved. See [LICENSE](LICENSE). This repository and its documentation are proprietary; do not distribute without written permission.

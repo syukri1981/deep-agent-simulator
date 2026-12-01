@@ -1,0 +1,1 @@
+ALTER TABLE `meetings` ADD `place` text DEFAULT 'scrum' NOT NULL;

@@ -1,0 +1,1 @@
+ALTER TABLE `audit_runs` ADD `actor_name` text DEFAULT '' NOT NULL;

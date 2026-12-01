@@ -1,0 +1,307 @@
+/**
+ * Mermaid sources used by the guide.
+ *
+ * These are static strings authored in this repository — never user input. The guide
+ * renders them with Mermaid's `securityLevel: "strict"` (see `MermaidDiagram.tsx`), so
+ * labels stay plain text and no click handlers or HTML labels are emitted.
+ */
+export interface GuideDiagram {
+  key: string;
+  title: string;
+  caption: string;
+  chart: string;
+}
+
+export const GUIDE_DIAGRAMS: GuideDiagram[] = [
+  {
+    key: "data-flow",
+    title: "Where the data comes from",
+    caption: "Pages read one workspace DTO; writes only happen through server actions that re-check the rules.",
+    chart: `flowchart TD
+  A["Browser<br/>office, boards, consoles"] --> B["Next.js pages<br/>server components"]
+  B --> C["data.ts: getWorkspace()"]
+  C --> D[("SQLite / libSQL<br/>Drizzle schema")]
+  C --> E["seed.ts<br/>demo records + SDLC backfill"]
+  E --> D
+  A --> F["Server actions<br/>src/app/actions.ts"]
+  F --> G{"project-policy.ts<br/>role and load rules"}
+  G -->|allowed| D
+  G -->|refused| H["Error returned to the UI<br/>nothing is written"]
+  F --> I["project_activity<br/>audit trail"]
+  I --> D`,
+  },
+  {
+    key: "clean-enterprise",
+    title: "Starting a clean enterprise",
+    caption: "A CEO-confirmed, atomic transition archives rather than deletes history and gates only demo backfills; project lifecycle and skills remain available.",
+    chart: `flowchart TD
+  A[CEO console: choose scope + type CLEAN START] --> B{"Server validates CEO, scope, phrase and active work"}
+  B -->|invalid / nothing to do| C["Specific error; no write"]
+  B -->|valid| D["SQLite transaction"]
+  D --> E["Archive active projects and chats; dismiss inbox; check out visitors"]
+  D --> F["audit_runs + capped audit_archive_marks"]
+  D --> G["enterprise_resets with actor-name snapshot"]
+  D --> H{"clean_enterprise?"}
+  H -->|yes| I["Soft-retire staff; preserve history, models, skills and office slots"]
+  H -->|no| J["Keep the team"]
+  I --> K["enterprise-mode = clean"]
+  J --> K
+  K --> L["Suppress demo/context/sprint/finance backfills"]
+  K --> M["Keep seven-phase lifecycle and skills active"]`,
+  },
+  {
+    key: "context-assembly",
+    title: "How shared and rank-scoped context reach a model",
+    caption:
+      "The shared context is composed from live records on every call; rank-scoped documents are filtered against the speaking bot's rung, so a junior bot never receives a senior note.",
+    chart: `flowchart TD
+  A["Chat, stand-up, meeting or SDLC report"] --> B["getWorkspace()"]
+  B --> C["context_documents<br/>audience = most junior rank"]
+  B --> D["assistant_settings<br/>shared_context"]
+  B --> E["projects, project_activity, meetings"]
+  B --> O["active agents + organization units<br/>CEO, roster and reporting lines"]
+  D --> F["composeSharedContext()<br/>Markdown with authoritative org facts + live sections"]
+  E --> F
+  O --> F
+  F --> G["getContextPrompt(rank)"]
+  C --> H{"audience level<br/>>= speaking bot level?"}
+  H -->|yes| G
+  H -->|no| I["Withheld from this bot"]
+  G --> J["System prompt<br/>Markdown context block"]
+  K["skills.definition<br/>edited on /skills"] --> J
+  J --> L["callProvider()"]
+  L -->|no key or failure| M["Local assistant from records"]`,
+  },
+  {
+    key: "chat-skills",
+    title: "A chat turn, including skills and the local fallback",
+    caption:
+      "Assigned skills and their definitions are part of the system prompt, so a bot answers from its specialism. With no key or a failed provider call, the local assistant answers from records instead. The stored reply is rendered as escaped text: page buttons come from a code-owned catalogue, record-specific markers are verified against live rows, and safe bare or labelled URLs are linked. Votes and clicks become separate append-only validation events, not audit or AI-call rows. For the owner-CEO, one verified marker may render a decision button, but only a second confirmation posts to the existing harness route.",
+    chart: `flowchart TD
+  U["Owner asks a bot a question"] --> L["Load the last turns<br/>+ rolling session memory"]
+  L --> P["buildSystemPrompt()<br/>master prompt, role, persona,<br/>assigned skills, relevant records"]
+  P --> K{"resolveKey(model)<br/>is a key configured?"}
+  K -->|yes| M["Provider call<br/>OpenAI / Anthropic / Gemini / OpenCode"]
+  M -->|reply| S["Save reply with the model label"]
+  M -->|error| F["localAnswer() from workspace records"]
+  K -->|no| F
+  F --> S2["Save reply labelled local assistant"]
+  S --> D["resolveChatDeepLinks()<br/>live project rows + owner/bot sessions"]
+  S2 --> D
+  D --> V["parseChatContent()<br/>text, safe links, verified chips"]
+  V --> R["Shown in the chat panel<br/>optimistic local votes and clicks"]
+  R -->|"POST /api/chat/feedback<br/>server-resolved owner + message"| FB[("chat_feedback<br/>append-only votes and redacted clicks")]
+  FB --> SUM["Owner-CEO /chats summary<br/>180-day archive-only rule"]
+  V --> DEC["Owner-CEO only: one verified<br/>decide marker -> typed button"]
+  DEC --> CONF["First press: confirmation card<br/>tool name + requestor only"]
+  CONF -->|"second press + CSRF"| HARNESS["POST /api/tool-approvals/:id<br/>the one harness executor"]
+  HARNESS --> ONCE["Policy + challenge + CAS<br/>runs at most once, own audit event"]`,
+  },
+  {
+    key: "meetings",
+    title: "How a bot-to-bot meeting is authorised and written",
+    caption:
+      "A revocable staff session resolves the shared account, then the server re-reads its linked active owner-CEO and re-runs checkInvite. Every participant's skills and open tasks feed the transcript.",
+    chart: `flowchart TD
+  R["staff session + auth_users.is_operator<br/>re-read and validated"] --> C["Server-resolved owner-CEO<br/>not a request field"]
+  C --> K{"Meeting kind"}
+  K -->|discussion| D1["Invitee junior or on the same rung"]
+  K -->|urgent summon| D2["Operator is GM or above<br/>invitee is in the operator's own team"]
+  K -->|small talk| D3["Every invitee is strictly junior"]
+  D1 -->|invites upward| NO["Refused server-side<br/>no meeting is stored"]
+  D2 -->|peer or other team| NO
+  D3 -->|peer invited| NO
+  D1 --> OK["checkInvite authorises"]
+  D2 --> OK
+  D3 --> OK
+  OK --> T["Operator's model writes the transcript<br/>from participants' skills and open tasks"]
+  T -->|no key or provider error| L["localDiscussion() from verified records"]
+  T --> S["Stored in meetings"]
+  L --> S
+  S --> V["Shown on the org chart and in the office"]
+  S --> B["The invited bots walk to the booked room"]`,
+  },
+  {
+    key: "sdlc-styles",
+    title: "Seven SDLC phases, five management styles",
+    caption:
+      "The lifecycle never forks. A style only regroups the same seven phases into stages, names the gates and picks the management chart.",
+    chart: `flowchart LR
+  subgraph SDLC["Seven SDLC phases, identical on every project"]
+    direction LR
+    P1["1 Planning"] --> P2["2 Analysis"] --> P3["3 Design"] --> P4["4 Coding"] --> P5["5 Testing"] --> P6["6 Deployment"] --> P7["7 Maintenance"]
+  end
+  PR["PRINCE2<br/>6 stages, board gates"] -.-> SDLC
+  WF["PMBOK / Waterfall<br/>sequential baselines"] -.-> SDLC
+  AG["Agile / Scrum<br/>two-week sprints"] -.-> SDLC
+  HY["Hybrid<br/>waterfall gates + sprints"] -.-> SDLC
+  KB["Lean / Kanban<br/>WIP-limited flow"] -.-> SDLC`,
+  },
+  {
+    key: "governance",
+    title: "Who may change the project board",
+    caption: "The radof-project-role cookie selects a simulated view, not an identity. Every rule is re-read server-side.",
+    chart: `flowchart TD
+  A["Operator view<br/>radof-project-role cookie"] --> B{"CTO view?"}
+  B -->|yes| C["Open or archive any project<br/>including priority 1 and 2"]
+  C --> D["Ask IT Management for a status update"]
+  B -->|no| E["IT Management<br/>Manager, GM and VP"]
+  E --> F["Open or archive priority 3 to 5<br/>or any bug fix / patch"]
+  E --> G["Staff the team and move the SDLC phase"]
+  D --> H["project_status_requests row"]
+  H --> G
+  E --> I["A bot is on at most N active projects<br/>CEO-configurable limit"]
+  G --> J["project_activity entry"]`,
+  },
+  {
+    key: "bot-communication",
+    title: "Bot communication and skills, end to end",
+    caption:
+      "Skills reach a bot two ways: its own system prompt and the facts about the people and projects it is asked about.",
+    chart: `sequenceDiagram
+  participant O as Owner
+  participant UI as Office chat
+  participant API as /api/chat
+  participant W as Workspace records
+  participant B as Bot model
+  O->>UI: What are you working on?
+  UI->>API: agentId, sessionId, message
+  API->>W: history, memory, roster, skills, tasks
+  API->>B: system prompt with role, persona and skills
+  alt model key configured
+    B-->>API: reply
+  else no key or provider error
+    API-->>API: localAnswer from records
+  end
+  API->>UI: reply plus source label
+  UI-->>O: answer labelled model or local assistant`,
+  },
+  {
+    key: "tool-approval-loop",
+    title: "A tool call from chat to a decision",
+    caption:
+      "Agent chat runs plain text inference first, then suggests available tools if the bot can use any. Once opted in, reads run inside the turn and writes stop at a human, who decides once through an authenticated POST.",
+    chart: `flowchart TD
+  A["User message"] --> B{"Opted into tools (useTools)<br/>or confirmation token?"}
+  B -->|no| C["Text inference first<br/>no tools advertised"]
+  C --> C2{"Agent has available tools?"}
+  C2 -->|yes| C3["Suggest matching tools<br/>user may opt in next"]
+  C2 -->|no| G["Plain text reply"]
+  B -->|yes| B2{"Harness + AI tool flags on?<br/>provider speaks tools?"}
+  B2 -->|no| C
+  B2 -->|yes| D["Advertise only granted tools<br/>built from the static registry"]
+  D --> E["Provider round<br/>native tool calls"]
+  E --> F{"Native call envelope?"}
+  F -->|no, prose only| G2["Treat as the final answer"]
+  F -->|yes| H{"Arguments valid<br/>and tool known?"}
+  H -->|no| I["Failed call, bounded reason<br/>returned to the model"]
+  H -->|yes| J{"Tool risk"}
+  J -->|read| K["Orchestrator runs it inline<br/>result ≤ 50,000 bytes"]
+  K --> L["Result fed back to the same turn"]
+  J -->|write| M["Persisted awaiting_approval<br/>nothing executed"]
+  M --> N["Signed 24h challenge<br/>only its hash stored"]
+  N --> O["Approval mail to TOOL_APPROVER_EMAILS"]
+  O --> P["GET review page<br/>no state change"]
+  P --> Q["POST: session + CSRF + bearer"]
+  Q --> R{"Bearer, audience, hash,<br/>policy and status still valid?"}
+  R -->|no| S["Fail closed: 401 / 403 / 409 / 410"]
+  R -->|yes| T["Compare-and-set approved"]
+  T --> U["Runs exactly once<br/>succeeded or failed"]
+  L --> E`,
+  },
+
+];
+
+GUIDE_DIAGRAMS.push(
+  {
+    key: "notifications",
+    title: "How an event becomes a notification",
+    caption:
+      "Only real events write notifications. Recipients come from the hierarchy and audience rules the rest of the app already uses, and each bot gets at most one row per event.",
+    chart: `flowchart TD
+  E["Event happens<br/>status request, blocker, sprint close, gate, summons, context publish"] --> S["Server action or route handler"]
+  S --> R["Recipient rule<br/>hierarchy.ts + project-policy.ts + contexts.ts"]
+  R --> D{"dedupe key<br/>(bot, category:source)"}
+  D -->|new| I["notifications row<br/>readAt, dismissedAt"]
+  D -->|seen| X["Nothing written"]
+  I --> P["/notifications<br/>filter by state"]
+  P --> N["Navigation badge<br/>unread count"]
+  P --> M["Mark read · mark all (bounded) · dismiss"]`,
+  },
+  {
+    key: "audit",
+    title: "Seven trails, one read-only list",
+    caption:
+      "The audit log reads append-only records, normalises them and filters in memory. Actors are keyed by id where the trail stores one, so names never merge two bots. The only write is an archive run, which marks rows and never deletes one; the CSV is generated server-side from the same query.",
+    chart: `flowchart LR
+  A["project_activity"] --> N["normaliser<br/>src/lib/audit.ts"]
+  B["project_status_requests"] --> N
+  C["scrum_notes"] --> N
+  D["meetings"] --> N
+  E["context_documents"] --> N
+  F["finance_entries"] --> N
+  F2["revenue_entries"] --> N
+  N --> G["getAuditEntries<br/>cap 1,000 per trail"]
+  G --> H["filter: project, actor, trail, state, dates"]
+  H --> I["/audit<br/>25 rows per page"]
+  H --> J["/api/audit/export<br/>CSV of the same filter"]
+  I --> A2["/audit/actor/id-7<br/>or name-Juno"]
+  A2 -->|"same normaliser<br/>same cap"| H
+  K["retention window<br/>assistant_settings"] --> L["archive run"]
+  O["authenticated shared account<br/>linked owner-CEO"] -->|"actor attribution"| L
+  L --> M[("audit_runs<br/>+ audit_archive_marks")]
+  M -->|"marks hide rows"| H
+  M --> N
+  L -.->|"never deletes"| A`,
+  },
+  {
+    key: "ai-call-instrumentation",
+    title: "How one AI call becomes a recorded row",
+    caption:
+      "Every attempt passes through one boundary: callProvider() records it with recordAiCall, which redacts headers, reads the provider's own usage and applies the CEO's opt-in body cap before a single row lands in ai_calls. The audit trail and /ai-calls both read that table — neither ever re-runs the call.",
+    chart: `flowchart TD
+  A["Call site<br/>chat · stand-up · meeting · SDLC report"] -->|"workflow, actorId, actorName<br/>prompt component sizes"| B["ai.ts · callProvider()<br/>the one shared boundary"]
+  B --> C{"Provider attempt"}
+  C -->|"success · http error · timeout<br/>malformed · empty"| D["recordAiCall()<br/>src/lib/ai-calls.ts"]
+  C -.->|"no key for this model"| N["recordNoKeyAiCall()<br/>nothing sent, latency 0"]
+  D --> R["redactHeaders()<br/>only allowlisted values survive"]
+  D --> U["extractUsage()<br/>provider-reported, else missing"]
+  D --> T{"captureBodies?"} 
+  T -->|"off (default)"| H["hash + byte size only"]
+  T -->|"on · CEO confirmed"| W["truncateBody(maxBodyChars)<br/>marked truncated when cut"]
+  R --> DB[("ai_calls<br/>one append-only row per attempt")]
+  U --> DB
+  H --> DB
+  W --> DB
+  N --> DB
+  DB --> P["/ai-calls<br/>filters · aggregate GROUP BY · one-call detail"]
+  DB --> AU["/audit<br/>ai_call trail, capped"]
+  P -->|"archiveAiCalls()"| M["archived_at stamp<br/>hidden, never deleted"]
+  M --> DB
+  G["resolveCeo()<br/>active owner + rank = ceo"] -->|"AI-call settings + telemetry archive"| P`,
+  },
+  {
+    key: "finance",
+    title: "Where every finance figure comes from",
+    caption:
+      "Budgets, the cost ledger and revenue actuals are recorded; labour is derived from recorded sprints. The forecast is computed by src/lib/forecast.ts from the recorded ledgers — always a range with confidence, never a single figure, never a recorded fact.",
+    chart: `flowchart TD
+  B["project_budgets<br/>approved amount + rate"] --> L["financeLine()"]
+  S["project_sprints<br/>recorded delivered points"] --> L
+  E["finance_entries<br/>append-only cost ledger"] --> L
+  L --> C["Actual spend<br/>labour + ledger"]
+  L --> K["Committed spend<br/>open points × rate"]
+  L --> V["Variance<br/>budget − actual"]
+  L --> P["Cost per delivered point"]
+  R["revenue_entries<br/>append-only revenue ledger"] --> FC
+  E --> FC["forecast.ts<br/>least-squares ± 1σ"]
+  FC --> G["Forecast: 6 months<br/>range + confidence"]
+  FC --> Y["YoY vs prior calendar year<br/>actual or projected"]
+  C --> T["Portfolio totals<br/>CEO / CFO / CTO only"]
+  K --> T
+  V --> T
+  G --> F
+  Y --> F["/finance"]
+  M["Manager view<br/>own projects, read-only"] --> L`,
+  },
+);

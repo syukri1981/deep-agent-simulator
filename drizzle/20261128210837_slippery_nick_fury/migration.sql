@@ -1,0 +1,2 @@
+ALTER TABLE `employee_workstation_preferences` ADD `room_items_json` text DEFAULT 'null' NOT NULL;--> statement-breakpoint
+ALTER TABLE `employee_workstation_preferences` ADD `display_content_json` text DEFAULT 'null' NOT NULL;

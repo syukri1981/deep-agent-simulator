@@ -1,0 +1,98 @@
+# RADOF-Ai — production-oriented Compose stack (M2)
+#
+# Boundaries this file is responsible for:
+#   * Secrets are runtime-only. They come from `.env` (git-ignored) or the orchestrator, never
+#     from a committed value and never from the image.
+#   * The tool root is a dedicated host directory mounted at `/toolspace`, separate from the
+#     database volume at `/data`. Neither is the repository, the home directory or the host root.
+#   * The container runs as the non-root `radof` user with `no-new-privileges`, a read-only root
+#     filesystem and a writable `tmpfs` for `/tmp`.
+#   * No Docker socket. No privileged mode. Only port 3000 is published.
+#
+# `RADOF_TOOL_HOST_DIR` is required for file tooling: the app refuses file access when
+# `/toolspace` is absent, so leaving the variable unset yields a container with the capability
+# disabled rather than a container with the wrong directory mounted.
+#
+# Development mail: `docker compose --profile dev up` adds Mailpit, a local SMTP sink with a web
+# inbox at http://localhost:8025. Mailpit is not a production delivery service; a real deployment
+# points EMAIL_SMTP_HOST at an operator-provided relay.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: radof-ai:local
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: file:/data/radof-ai.db
+      TOOLSPACE_ROOT: /toolspace
+      # Every harness flag defaults to off; a deployment turns on exactly what it needs.
+      TOOL_HARNESS_ENABLED: "${TOOL_HARNESS_ENABLED:-0}"
+      AI_TOOL_CALLS_ENABLED: "${AI_TOOL_CALLS_ENABLED:-0}"
+      TOOL_FILES_ENABLED: "${TOOL_FILES_ENABLED:-0}"
+      TOOL_DATABASE_ENABLED: "${TOOL_DATABASE_ENABLED:-0}"
+      # MCP bot tokens are HMAC-signed with a separate runtime secret; never bake either value in.
+      MCP_AUTH_SECRET: "${MCP_AUTH_SECRET:-}"
+      MCP_AGENT_TOKEN: "${MCP_AGENT_TOKEN:-}"
+      # Telegram ingress (M3). Credentials are read from the runtime environment only; the
+      # defaults keep the channel off, and a missing/weak secret makes the harness fail closed.
+      TELEGRAM_ENABLED: "${TELEGRAM_ENABLED:-0}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
+      TOOL_APPROVER_TELEGRAM_IDS: "${TOOL_APPROVER_TELEGRAM_IDS:-}"
+      APP_URL: "${APP_URL:-http://localhost:3000}"
+    volumes:
+      # Database persistence, separate from the tool root by design.
+      - radof-db:/data
+      # The only directory the file capability may touch, and a *distinct* mount from `/data`.
+      #
+      # `RADOF_TOOL_HOST_DIR` is required for file tooling (see the header). A named volume is
+      # used as the fallback so that a deployment which forgets it gets an isolated, empty tool
+      # root and the file capability stays effectively unused — never the repository root, the
+      # home directory or any other host path.
+      - type: bind
+        source: ${RADOF_TOOL_HOST_DIR:-./toolspace-dev}
+        target: /toolspace
+        read_only: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # `next start` only reads the build; a read-only root keeps a compromise from writing
+    # anywhere except the two declared mounts and the tmpfs below.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  # Development-only SMTP sink. `axllent/mailpit` serves the inbox on 8025 and SMTP on 1025.
+  # Enable with `docker compose --profile dev up`, then set EMAIL_SMTP_HOST=mailpit and
+  # EMAIL_SMTP_PORT=1025 in `.env` for local approval-mail testing.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    profiles: ["dev"]
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+volumes:
+  radof-db:
+    # A named volume keeps the SQLite file out of the tool root and out of the image.

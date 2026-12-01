@@ -1,0 +1,57 @@
+{
+  "name": "ratih",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "build": "next build",
+    "start": "next start",
+    "glb:generate": "node scripts/generate-voxel-bot.mjs",
+    "qa:seed-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-seed-tool-request.mjs",
+    "qa:show-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-show-tool-request.mjs",
+    "radof-tool": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/radof-tool.mjs",
+    "mcp:stdio": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp.mjs",
+    "mcp:token": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp-token.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/three": "^0.187.0",
+    "dotenv": "17.3.1",
+    "drizzle-orm": "^1.0.0-rc.5",
+    "grammy": "^1.48.0",
+    "lucide-react": "^1.70.0",
+    "mermaid": "^12.3.0",
+    "next": "^16.4.6",
+    "nodemailer": "^10.6.1",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "server-only": "^0.0.1",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/node": "22.19.15",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "^1.0.0-rc.5",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.2.6",
+    "postcss": "^8.5.33",
+    "tailwindcss": "4.1.17",
+    "typescript": "^5.9.3"
+  },
+  "version": "1.0.0",
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

@@ -1,0 +1,3 @@
+DROP INDEX IF EXISTS `agent_swarm_mapping_external_unique_idx`;--> statement-breakpoint
+CREATE UNIQUE INDEX `agent_swarm_mapping_external_active_unique_idx` ON `agent_swarm_mappings` (`swarm_agent_id`) WHERE "agent_swarm_mappings"."is_active" = 1;--> statement-breakpoint
+CREATE UNIQUE INDEX `agent_swarm_mapping_employee_active_unique_idx` ON `agent_swarm_mappings` (`employee_account_id`) WHERE "agent_swarm_mappings"."is_active" = 1;

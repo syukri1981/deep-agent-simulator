@@ -1,0 +1,25 @@
+# Only what the build needs is sent to the daemon. Everything here is either reproducible, a
+# secret, or local state that must never enter an image layer.
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+toolspace
+toolspace-dev
+data
+coverage
+tests
+docs
+*.md
+!README.md
+.arena
+.vscode
+.idea
+.DS_Store
