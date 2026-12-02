@@ -40,6 +40,13 @@ services:
       AI_TOOL_CALLS_ENABLED: "${AI_TOOL_CALLS_ENABLED:-0}"
       TOOL_FILES_ENABLED: "${TOOL_FILES_ENABLED:-0}"
       TOOL_DATABASE_ENABLED: "${TOOL_DATABASE_ENABLED:-0}"
+      # Phase 1B sidecar client. Default off; the sidecar is a separate profile and
+      # receives none of the app's database, provider, approval, session, or MCP secrets.
+      DEEPAGENT_SIDECAR_ENABLED: "${DEEPAGENT_SIDECAR_ENABLED:-false}"
+      DEEPAGENT_SIDECAR_URL: "${DEEPAGENT_SIDECAR_URL:-http://deepagent-sidecar:8080}"
+      DEEPAGENT_SIDECAR_TIMEOUT_MS: "${DEEPAGENT_SIDECAR_TIMEOUT_MS:-2000}"
+      DEEPAGENT_SIDECAR_AUTH_KEYRING: "${DEEPAGENT_SIDECAR_AUTH_KEYRING:-}"
+      DEEPAGENT_SIDECAR_AUTH_ACTIVE_KEY_ID: "${DEEPAGENT_SIDECAR_AUTH_ACTIVE_KEY_ID:-}"
       # MCP bot tokens are HMAC-signed with a separate runtime secret; never bake either value in.
       MCP_AUTH_SECRET: "${MCP_AUTH_SECRET:-}"
       MCP_AGENT_TOKEN: "${MCP_AGENT_TOKEN:-}"
@@ -78,6 +85,54 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 3
+    networks:
+      - default
+      - sidecar-internal
+
+  # Phase 1B constrained Python DeepAgents sidecar. It is not started unless the
+  # `sidecar` profile is selected, publishes no host port, has no volumes, and
+  # receives only SIDECAR_* configuration. The internal network has no external
+  # route; the app remains the only intended caller.
+  deepagent-sidecar:
+    build:
+      context: ./sidecar
+      dockerfile: Dockerfile
+    image: radof-deepagent-sidecar:local
+    profiles: ["sidecar"]
+    restart: unless-stopped
+    networks:
+      - sidecar-internal
+    environment:
+      SIDECAR_ENABLED: "${SIDECAR_ENABLED:-false}"
+      SIDECAR_PORT: "8080"
+      SIDECAR_CONTRACT_VERSION: "sidecar.v1"
+      SIDECAR_AUTH_KEYRING: "${DEEPAGENT_SIDECAR_AUTH_KEYRING:-}"
+      SIDECAR_AUTH_ACTIVE_KEY_ID: "${DEEPAGENT_SIDECAR_AUTH_ACTIVE_KEY_ID:-}"
+      SIDECAR_MAX_BODY_BYTES: "${SIDECAR_MAX_BODY_BYTES:-16384}"
+      SIDECAR_REQUEST_TIMEOUT_MS: "${SIDECAR_REQUEST_TIMEOUT_MS:-1000}"
+      SIDECAR_IDEMPOTENCY_TTL_SECONDS: "${SIDECAR_IDEMPOTENCY_TTL_SECONDS:-600}"
+      SIDECAR_IDEMPOTENCY_MAX_ENTRIES: "${SIDECAR_IDEMPOTENCY_MAX_ENTRIES:-1024}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.50
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
   # Development-only SMTP sink. `axllent/mailpit` serves the inbox on 8025 and SMTP on 1025.
   # Enable with `docker compose --profile dev up`, then set EMAIL_SMTP_HOST=mailpit and
@@ -92,6 +147,12 @@ services:
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+networks:
+  # No external route. Only the app and the sidecar attach; the sidecar has no
+  # published port and no other network interface.
+  sidecar-internal:
+    internal: true
 
 volumes:
   radof-db:

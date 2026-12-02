@@ -38,3 +38,95 @@ jobs:
           rm -f "$DB_PATH" "$DB_PATH-shm" "$DB_PATH-wal"
           npm run db:migrate
           npm run radof-tool -- health --json
+
+  sidecar-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sidecar
+    env:
+      PYTHONPATH: ${{ runner.temp }}/sidecar-deps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Hash-enforced dependency install
+        run: python -m pip install --disable-pip-version-check --require-hashes --target "$RUNNER_TEMP/sidecar-deps" -r requirements-dev.lock
+      - name: Locked dependency import probe (never used by the request path)
+        run: python -c "import importlib.metadata as m; import deepagents, langgraph, langchain, langchain_core, fastapi, uvicorn, pydantic; assert deepagents.__version__ == '0.7.44'; assert m.version('langgraph') == '1.2.25'; assert langchain.__version__ == '1.5.2'; assert langchain_core.__version__ == '1.8.5'; assert fastapi.__version__ == '0.165.0'; assert pydantic.__version__ == '2.14.4'"
+      - name: Lockfile reproducibility
+        run: |
+          python -m piptools compile --no-header --output-file="$RUNNER_TEMP/requirements.lock" pyproject.toml
+          python -m piptools compile --no-header --allow-unsafe --extra=dev --output-file="$RUNNER_TEMP/requirements-dev.lock" pyproject.toml
+          diff -u requirements.lock "$RUNNER_TEMP/requirements.lock"
+          diff -u requirements-dev.lock "$RUNNER_TEMP/requirements-dev.lock"
+      - run: python -m pytest tests -q
+      - run: python -m ruff check .
+      - run: python -m compileall -q app tests
+      - name: Sidecar has no direct database or control-plane settings
+        run: |
+          # The sidecar application itself must not read DB/control-plane settings
+          # or perform arbitrary shell/code execution.
+          ! grep -RInE 'DATABASE_URL|TURSO_|APPROVAL_TOKEN_SECRET|MCP_|TELEGRAM_|OPENAI_API_KEY|ANTHROPIC_API_KEY|GOOGLE_API_KEY|process\.env|subprocess|child_process|exec\(|eval\(' app || exit 1
+          # Test harness may legitimately spawn the sidecar process (live/restart
+          # tests); only settings and secret reads are gated in tests.
+          ! grep -RInE 'DATABASE_URL|TURSO_|APPROVAL_TOKEN_SECRET|MCP_|TELEGRAM_|OPENAI_API_KEY|ANTHROPIC_API_KEY|GOOGLE_API_KEY|process\.env' tests || exit 1
+
+  sidecar-topology:
+    runs-on: ubuntu-latest
+    env:
+      SIDECAR_ENABLED: "true"
+      DEEPAGENT_SIDECAR_ENABLED: "true"
+      SIDECAR_AUTH_ACTIVE_KEY_ID: k1
+      DEEPAGENT_SIDECAR_AUTH_ACTIVE_KEY_ID: k1
+      SIDECAR_AUTH_KEYRING: k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+      DEEPAGENT_SIDECAR_AUTH_KEYRING: k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose config validation (profile-gated)
+        run: |
+          docker compose config --quiet
+          docker compose --profile sidecar config --quiet
+          docker compose --profile sidecar config --services | grep -qx deepagent-sidecar
+      - name: Build sidecar image
+        run: docker compose --profile sidecar build deepagent-sidecar
+      - name: Start isolated sidecar
+        run: docker compose --profile sidecar up -d deepagent-sidecar
+      - name: Wait for authenticated container health
+        shell: bash
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose --profile sidecar ps -q deepagent-sidecar)")
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$attempt" = 30 ]; then docker compose --profile sidecar logs; exit 1; fi
+            sleep 2
+          done
+          docker compose --profile sidecar exec -T deepagent-sidecar python -m app.healthcheck
+      - name: Topology and secret-isolation assertions
+        shell: bash
+        run: |
+          cid=$(docker compose --profile sidecar ps -q deepagent-sidecar)
+          test "$(docker inspect -f '{{.Config.User}}' "$cid")" = "10001:10001"
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = "true"
+          test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "null" \
+            || test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "{}"
+          test "$(docker inspect -f '{{json .Mounts}}' "$cid")" = "[]"
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$cid")" = "false"
+          test "$(docker inspect -f '{{.HostConfig.CapAdd}}' "$cid")" = "<nil>"
+          network=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$cid")
+          echo "$network" | grep -q 'sidecar-internal'
+          env_dump=$(docker exec "$cid" env)
+          ! echo "$env_dump" | grep -Eq '^(DATABASE_URL|TURSO_|APPROVAL_|MCP_|TELEGRAM_|OPENAI_|ANTHROPIC_|GOOGLE_|AWS_|DEEPAGENT_SIDECAR_AUTH|DEEPAGENT_SIDECAR_ENABLED)'
+          ! docker exec "$cid" sh -c 'echo x > /app/should-not-write' 2>/dev/null
+          docker exec "$cid" sh -c 'echo ok > /tmp/writable && cat /tmp/writable'
+          docker exec "$cid" python -c "import socket; socket.setdefaulttimeout(2); socket.create_connection(('1.1.1.1', 443))" \
+            && { echo 'unexpected public egress'; exit 1; } || echo 'public egress blocked'
+      - name: Correlated redacted logs
+        run: |
+          logs=$(docker compose --profile sidecar logs --no-color deepagent-sidecar)
+          echo "$logs" | grep -q 'sidecar.request.completed'
+          ! echo "$logs" | grep -Eqi 'authorization|cookie|SENSITIVE_PAYLOAD_TEXT|Traceback|BEGIN [A-Z ]*PRIVATE KEY'
+      - name: Teardown
+        if: always()
+        run: docker compose --profile sidecar down -v --remove-orphans

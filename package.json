@@ -9,6 +9,7 @@
     "start": "next start",
     "glb:generate": "node scripts/generate-voxel-bot.mjs",
     "qa:seed-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-seed-tool-request.mjs",
+    "qa:sidecar-probe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-sidecar-probe.mjs",
     "qa:show-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-show-tool-request.mjs",
     "radof-tool": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/radof-tool.mjs",
     "mcp:stdio": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp.mjs",
