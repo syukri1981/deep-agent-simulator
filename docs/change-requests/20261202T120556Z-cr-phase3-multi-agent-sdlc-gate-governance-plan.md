@@ -2,7 +2,7 @@
 
 ```text
 Version:    20261202T120556Z
-Status:     draft — all §12 decisions recorded (Amendment 2); plan/CR approval (Stage 3 GO) still awaiting explicit owner sign-off · CONDITIONAL on remaining prerequisites (§2.5); Phase 3 is NOT ready to implement
+Status:     superseded by 20261202T122347Z-cr-phase3-multi-agent-sdlc-gate-governance-plan.md (Amendment 3, 2026-12-02: Stage 3 GO, CR issues #18–#24, staging-environment designation)
 Amendment:  pre-commit revisions 2026-12-02 UTC — (1) recorded owner-confirmed human-approval routing (syukri.suwandha.1981@gmail.com); (2) recorded owner assumption of the security-reviewer / second-approver / canary-owner seats and the owner-delegated decisions for §12.1–§12.12 (chosen options = the plan's documented recommendations); no committed content changed
 Supersedes: none
 CR Issue:   none yet — file before Stage 3 (§12.10). Phase 1A used #5, Phase 1B used #7; both are closed. Do not reuse or invent numbers.
