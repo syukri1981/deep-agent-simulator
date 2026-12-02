@@ -1177,3 +1177,82 @@ export const employeePresence = sqliteTable(
   },
   (t) => [index("employee_presence_updated_idx").on(t.updatedAt)],
 );
+
+// ── Phase 1A: Durable DeepAgent Core (additive runtime tables) ────────────────
+
+export const deepagentCheckpoints = sqliteTable(
+  "deepagent_checkpoints",
+  {
+    threadId: text("thread_id").notNull(),
+    checkpointNs: text("checkpoint_ns").notNull().default(""),
+    checkpointId: text("checkpoint_id").notNull(),
+    parentCheckpointId: text("parent_checkpoint_id"),
+    type: text("type").notNull(),
+    checkpointJson: text("checkpoint_json").notNull(),
+    metadataJson: text("metadata_json").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.threadId, t.checkpointNs, t.checkpointId] }),
+    index("deepagent_checkpoints_thread_ns_idx").on(t.threadId, t.checkpointNs, t.createdAt),
+  ],
+);
+
+export const deepagentCheckpointWrites = sqliteTable(
+  "deepagent_checkpoint_writes",
+  {
+    threadId: text("thread_id").notNull(),
+    checkpointNs: text("checkpoint_ns").notNull().default(""),
+    checkpointId: text("checkpoint_id").notNull(),
+    taskId: text("task_id").notNull(),
+    idx: integer("idx").notNull(),
+    channel: text("channel").notNull(),
+    type: text("type").notNull(),
+    valueJson: text("value_json").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.threadId, t.checkpointNs, t.checkpointId, t.taskId, t.idx] }),
+  ],
+);
+
+export const deepagentContinuations = sqliteTable(
+  "deepagent_continuations",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id").notNull(),
+    runId: text("run_id").notNull(),
+    sessionId: text("session_id").notNull(),
+    agentId: integer("agent_id").notNull(),
+    toolRequestId: text("tool_request_id").notNull(),
+    principalId: text("principal_id").notNull(),
+    toolName: text("tool_name").notNull(),
+    argumentHash: text("argument_hash").notNull(),
+    status: text("status").notNull().default("queued"), // queued | running | completed | dead_letter
+    workerId: text("worker_id"),
+    retryCount: integer("retry_count").notNull().default(0),
+    errorDetail: text("error_detail"),
+    claimedAt: integer("claimed_at", { mode: "timestamp_ms" }),
+    completedAt: integer("completed_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
+  },
+  (t) => [
+    index("deepagent_continuations_status_idx").on(t.status, t.createdAt),
+    index("deepagent_continuations_req_idx").on(t.toolRequestId),
+  ],
+);
+
+export const deepagentOffloads = sqliteTable(
+  "deepagent_offloads",
+  {
+    sha256: text("sha256").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    principalId: text("principal_id").notNull(),
+    contentType: text("content_type").notNull().default("text/plain"),
+    byteLength: integer("byte_length").notNull(),
+    content: text("content").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
+  },
+  (t) => [
+    index("deepagent_offloads_session_idx").on(t.sessionId, t.createdAt),
+  ],
+);
