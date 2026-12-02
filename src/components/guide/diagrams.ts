@@ -122,6 +122,28 @@ export const GUIDE_DIAGRAMS: GuideDiagram[] = [
   S --> B["The invited bots walk to the booked room"]`,
   },
   {
+    key: "delegation-fanout",
+    title: "How a delegated review is verified, bounded and kept advisory",
+    caption:
+      "CR-3B runs sub-agent reviews synchronously and only when both gates are exactly true. Every child is re-verified from the database before any child runs, so one unverified child refuses the whole batch. Only validated findings reach the artifact, and no model output can approve or complete a phase.",
+    chart: `flowchart TD
+  G{"SDLC_DELEGATION_ENABLED<br/>exactly true?"}
+  G -->|no| OFF["Typed disabled refusal<br/>zero database reads<br/>legacy path unchanged"]
+  G -->|yes| S{"SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED<br/>exactly true?"}
+  S -->|no| LEG["Legacy single-author review + report"]
+  S -->|yes| A["Admission: gate, shape,<br/>recursion guard, rank direction"]
+  A --> M{"Every child in<br/>agents x project_members x active projects?"}
+  M -->|one fails| REF["Whole batch refused<br/>no child runs, nothing written"]
+  M -->|all pass| C["One bounded inference per child<br/>own model slot and own identity<br/>cap 8, concurrency 2, 45 s bound"]
+  C --> P["parseDelegationFindings<br/>strict schema, size caps, redaction"]
+  P --> K{"Any validated finding?"}
+  K -->|no| LEG
+  K -->|yes| R["Review: advisory sections quoted as data<br/>source: model, fixed composite label"]
+  R --> H["Staff action publishes<br/>requireStaffAccess"]
+  LEG --> H
+  H --> W["project_reports written only here"]`,
+  },
+  {
     key: "sdlc-styles",
     title: "Seven SDLC phases, five management styles",
     caption:

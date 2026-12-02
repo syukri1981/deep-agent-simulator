@@ -2,7 +2,8 @@
 
 ```text
 Version:    20261202T152130Z
-Status:     draft — planning-only, awaiting owner approval
+Status:     approved for execution by the owner ("Approved. Execute the plan", 2026-12-02) —
+            implementation in progress on arena/20d1ee3f; WP-B2 blocked on D-B6
 Supersedes: 20261202T120556Z-cr-phase3-multi-agent-sdlc-gate-governance-plan.md (amended by,
             and superseded in favour of, 20261202T122347Z — this document restates only CR-3B)
             20261202T133955Z-cr-phase3-cr-3b-fanout-execution-plan.md (unmerged draft, open
@@ -616,7 +617,31 @@ requires them.
 | D-B9 | WP-B4: `agent-swarm.ts` untouched; 3C owns the proxy | `PROPOSED` | approve |
 | D-B10 | No `ai_calls` correlation columns in 3B (3E owns them) | `PROPOSED` | approve |
 | D-B11 | Disposition of PR #26 / the `133955Z` plan (recommend: close #26, this plan governs) | `PROPOSED` | decide |
-| **3B GO** | **Explicit owner approval to begin implementation of §5** ("3B GO"), gated on issue #20 | **not granted** | owner states "3B GO" |
+| **3B GO** | **Explicit owner approval to begin implementation of §5**, gated on issue #20 | **GRANTED 2026-12-02** — the owner said "Approved. Execute the plan" | executed: WP-B1, WP-B3, WP-B5 landed; WP-B2/waiting on D-B6 |
+
+### 10.3 Execution outcome (2026-12-02)
+
+- **Landed:** WP-B1 (`dispatch.ts` + `dispatch-executor.ts`), WP-B3 (`reports.ts`,
+  `reports-reviewers.ts`, the gated branch in `sdlc-reports.ts`, `.env.example`), WP-B5
+  (README, `/guide` `delegation-fanout` diagram, `evidence/phase3-cr-3b.md`). WP-B4 holds: no
+  change to `agent-swarm.ts`.
+- **Not landed:** WP-B2 and `SDLC_FANOUT_MEETINGS_ENABLED`. D-B6 was not decided at execution
+  time, and the finding still holds, so shipping the gate without the implementation would
+  advertise a no-op. Recorded as a deviation in the evidence file.
+- **Deviations from this plan, each documented with its reason:** the production executor is
+  extracted and imported lazily (the F-3A-1 fix at the source); the byte-identity harness is
+  asserted inside the scratch-DB test rather than as stored fixtures (it proves the criterion
+  more directly and cannot drift); WP-B0 as a separate test-only commit was therefore folded
+  into WP-B3.
+- **D-B3 as recommended:** concurrency 2, 8-child batch cap, 1 call per child, 45 s bound with
+  abandonment. **D-B1:** structural + runtime depth refusal. **D-B2:** per-surface policy, with
+  the phase-review rule (reviewer not junior to the author) implemented in `sdlc-reports.ts`.
+  **D-B5:** fixed composite label. **D-B7:** skill-slug resolution, review-only fan-in.
+  **D-B9/D-B10:** unchanged, as recommended.
+- **New finding P-20:** the "staff action is the only `project_reports` writer" claim was
+  incomplete — there are three legitimate staff-gated writers, now an asserted allow-list.
+  **P-21:** a pre-existing stray `ratih.db` appears when `@/db` is imported before `DATABASE_URL`
+  is set.
 
 ---
 
