@@ -19,8 +19,8 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -46,8 +46,8 @@ jobs:
       PYTHONPATH: sandbox-worker
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Verify sandbox contract and authentication primitives (not execution)
@@ -57,7 +57,7 @@ jobs:
           python -m unittest discover -s sandbox-worker/tests -v 2>&1 | tee "$RUNNER_TEMP/sandbox-verify.log"
       - name: Upload sandbox primitive verification log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sandbox-verify-log
           path: ${{ runner.temp }}/sandbox-verify.log
@@ -65,7 +65,7 @@ jobs:
   sandbox-topology:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and inspect isolated sandbox profile
         shell: bash
         run: |
@@ -88,7 +88,7 @@ jobs:
           docker compose --profile sandbox exec -T sandbox-worker python topology_probe.py 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
       - name: Upload sandbox topology evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sandbox-topology-evidence
           path: ${{ runner.temp }}/sandbox-topology.log
@@ -101,13 +101,13 @@ jobs:
     defaults:
       run:
         working-directory: sidecar
-    env:
-      PYTHONPATH: ${{ runner.temp }}/sidecar-deps
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Configure sidecar dependency path
+        run: echo "PYTHONPATH=$RUNNER_TEMP/sidecar-deps" >> "$GITHUB_ENV"
       - name: Hash-enforced dependency install
         run: python -m pip install --disable-pip-version-check --require-hashes --target "$RUNNER_TEMP/sidecar-deps" -r requirements-dev.lock
       - name: Locked dependency import probe (never used by the request path)
@@ -140,7 +140,7 @@ jobs:
       SIDECAR_AUTH_KEYRING: k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
       DEEPAGENT_SIDECAR_AUTH_KEYRING: k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compose config validation (profile-gated)
         run: |
           docker compose config --quiet
@@ -166,11 +166,12 @@ jobs:
           cid=$(docker compose --profile sidecar ps -q deepagent-sidecar)
           test "$(docker inspect -f '{{.Config.User}}' "$cid")" = "10001:10001"
           test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = "true"
-          test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "null" \
-            || test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "{}"
+          port_bindings=$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")
+          test "$port_bindings" = "null" || test "$port_bindings" = "{}"
           test "$(docker inspect -f '{{json .Mounts}}' "$cid")" = "[]"
           test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$cid")" = "false"
-          test "$(docker inspect -f '{{.HostConfig.CapAdd}}' "$cid")" = "<nil>"
+          cap_add=$(docker inspect -f '{{json .HostConfig.CapAdd}}' "$cid")
+          test "$cap_add" = "null" || test "$cap_add" = "[]"
           network=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$cid")
           echo "$network" | grep -q 'sidecar-internal'
           env_dump=$(docker exec "$cid" env)
