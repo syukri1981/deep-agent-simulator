@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 import re
+import base64
+import binascii
 
 CONTRACT_VERSION = "sandbox.v1"
 # Only fixed diagnostic and digest operations; no interpreter or arbitrary command.
@@ -50,10 +52,11 @@ class ExecuteRequest:
     max_output_bytes: int
     max_artifact_bytes: int
     max_artifacts: int
+    inputs: tuple[tuple[str, bytes], ...]
 
 
 def parse_execute(value: object, *, commands: frozenset[str], projects: frozenset[int]) -> ExecuteRequest:
-    root = _object(value, {"contractVersion", "requestId", "principal", "command", "timeoutMs", "limits"})
+    root = _object(value, {"contractVersion", "requestId", "principal", "command", "timeoutMs", "limits", "inputs"})
     if root["contractVersion"] != CONTRACT_VERSION:
         raise InvalidRequest()
     request_id = root["requestId"]
@@ -73,7 +76,36 @@ def parse_execute(value: object, *, commands: frozenset[str], projects: frozense
         raise InvalidRequest()
     # Command operands are workspace-relative filenames only, never options.
     args = tuple(_relative(item) for item in argv)
+    if len(set(args)) != len(args):
+        raise InvalidRequest()
+    raw_inputs = root["inputs"]
+    if not isinstance(raw_inputs, list) or not 1 <= len(raw_inputs) <= 32:
+        raise InvalidRequest()
+    inputs = []
+    total = 0
+    names = set()
+    for raw in raw_inputs:
+        item = _object(raw, {"name", "contentBase64"})
+        name = _relative(item["name"])
+        encoded = item["contentBase64"]
+        if name in names or not isinstance(encoded, str) or len(encoded) > 1_398_104:
+            raise InvalidRequest()
+        try:
+            content = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error):
+            raise InvalidRequest() from None
+        total += len(content)
+        if total > 1_048_576:
+            raise InvalidRequest()
+        names.add(name)
+        inputs.append((name, content))
+    if set(args) != names:
+        raise InvalidRequest()
     limits = _object(root["limits"], {"maxOutputBytes", "maxArtifactBytes", "maxArtifacts"})
+    max_output = _integer(limits["maxOutputBytes"], 1, 262144)
+    max_artifact_bytes = _integer(limits["maxArtifactBytes"], 0, 1048576)
+    max_artifacts = _integer(limits["maxArtifacts"], 0, 32)
+    if max_artifact_bytes != 0 or max_artifacts != 0:
+        raise InvalidRequest()
     return ExecuteRequest(request_id, agent_id, project_id, executable, args, _relative(command["cwd"], allow_root=True),
-                          _integer(root["timeoutMs"], 1000, 120000), _integer(limits["maxOutputBytes"], 1, 262144),
-                          _integer(limits["maxArtifactBytes"], 0, 1048576), _integer(limits["maxArtifacts"], 0, 32))
+                          _integer(root["timeoutMs"], 1000, 120000), max_output, max_artifact_bytes, max_artifacts, tuple(inputs))

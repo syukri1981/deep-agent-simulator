@@ -65,7 +65,7 @@ class SandboxAuthenticator:
         self._lock = Lock()
 
     def authenticate(self, method: str, path: str, headers: list[tuple[bytes, bytes]], body: bytes) -> AuthenticatedRequest:
-        if len(headers) > 64 or len(body) > 32768 or not _PATH.fullmatch(path):
+        if len(headers) > 64 or len(body) > 1_572_864 or not _PATH.fullmatch(path):
             raise AuthenticationError()
         if method != ("POST" if path in {"/v1/execute", "/v1/cancel"} else "GET"):
             raise AuthenticationError()
@@ -73,7 +73,8 @@ class SandboxAuthenticator:
         for name, value in headers:
             name = name.lower()
             if (name in values or len(name) > 128 or len(value) > 2048
-                or name in {b"cookie", b"forwarded", b"x-real-ip", b"x-original-url"}
+                or name in {b"cookie", b"forwarded", b"x-real-ip", b"x-original-url", b"origin", b"referer"}
+                or name.startswith(b"sec-fetch-")
                 or name.startswith((b"x-forwarded-", b"x-user-", b"x-session-"))):
                 raise AuthenticationError()
             values[name] = value.decode("latin-1")

@@ -40,6 +40,13 @@ services:
       AI_TOOL_CALLS_ENABLED: "${AI_TOOL_CALLS_ENABLED:-0}"
       TOOL_FILES_ENABLED: "${TOOL_FILES_ENABLED:-0}"
       TOOL_DATABASE_ENABLED: "${TOOL_DATABASE_ENABLED:-0}"
+      SANDBOX_ENABLED: "${SANDBOX_ENABLED:-false}"
+      SANDBOX_GOVERNANCE_ENABLED: "${SANDBOX_GOVERNANCE_ENABLED:-false}"
+      SANDBOX_ALLOWED_COMMANDS: "${SANDBOX_ALLOWED_COMMANDS:-}"
+      SANDBOX_WORKER_URL: "${SANDBOX_WORKER_URL:-http://sandbox-worker:8080}"
+      SANDBOX_AUTH_KEYRING: "${SANDBOX_AUTH_KEYRING:-}"
+      SANDBOX_AUTH_ACTIVE_KEY_ID: "${SANDBOX_AUTH_ACTIVE_KEY_ID:-}"
+      SANDBOX_ALLOWED_PROJECTS: "${SANDBOX_ALLOWED_PROJECTS:-}"
       # Phase 1B sidecar client. Default off; the sidecar is a separate profile and
       # receives none of the app's database, provider, approval, session, or MCP secrets.
       DEEPAGENT_SIDECAR_ENABLED: "${DEEPAGENT_SIDECAR_ENABLED:-false}"
@@ -88,11 +95,42 @@ services:
     networks:
       - default
       - sidecar-internal
+      - sandbox-internal
+
+  # CR-2E fixed in-process wc/SHA-256 worker; opt-in profile, no host port or host mounts.
+  sandbox-worker:
+    build:
+      context: ./sandbox-worker
+      dockerfile: Dockerfile
+    image: radof-sandbox-worker:local
+    profiles: ["sandbox"]
+    restart: "no"
+    environment:
+      SANDBOX_PORT: "8080"
+      SANDBOX_AUTH_KEYRING: "${SANDBOX_AUTH_KEYRING:-}"
+      SANDBOX_AUTH_ACTIVE_KEY_ID: "${SANDBOX_AUTH_ACTIVE_KEY_ID:-}"
+      SANDBOX_ALLOWED_PROJECTS: "${SANDBOX_ALLOWED_PROJECTS:-}"
+      SANDBOX_ALLOWED_COMMANDS: "${SANDBOX_ALLOWED_COMMANDS:-}"
+      SANDBOX_MAX_CONCURRENCY: "${SANDBOX_MAX_CONCURRENCY:-2}"
+    networks: [sandbox-internal]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8080),2); s.close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
   # Phase 1B constrained Python DeepAgents sidecar. It is not started unless the
   # `sidecar` profile is selected, publishes no host port, has no volumes, and
-  # receives only SIDECAR_* configuration. The internal network has no external
-  # route; the app remains the only intended caller.
+  # receives only SIDECAR_* configuration.
   deepagent-sidecar:
     build:
       context: ./sidecar
@@ -149,9 +187,11 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
 
 networks:
-  # No external route. Only the app and the sidecar attach; the sidecar has no
+  # No external route. Only the app and sidecar attach; the sidecar has no
   # published port and no other network interface.
   sidecar-internal:
+    internal: true
+  sandbox-internal:
     internal: true
 
 volumes:

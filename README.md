@@ -420,3 +420,8 @@ Existing non-empty DB playbooks win; an intentional override requires
 `npm run skills:sync -- --force --reason "Reviewed change"`. Review the reported
 conflicts and retain the command output for forced changes. Runtime skill reads
 come only from the database, and recommended tools do not grant permissions.
+
+The Phase 2 sandbox is **not deployable** yet. The `sandbox-verify` CI job checks
+request validation and authentication only; it does not establish container
+isolation. See the [worker status](sandbox-worker/README.md) and
+[CR-2F evidence](docs/change-requests/evidence/phase2-cr-2f.md).

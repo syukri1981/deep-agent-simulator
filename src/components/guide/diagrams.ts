@@ -325,4 +325,18 @@ GUIDE_DIAGRAMS.push(
   Y --> F["/finance"]
   M["Manager view<br/>own projects, read-only"] --> L`,
   },
+  {
+    key: "sdlc-vfs",
+    title: "Internal SDLC virtual filesystem",
+    caption: "The server-side mounts are default-off and are not model tools. Artifact publication is a separate staff action. Sandbox execution is not available: only request validation and authentication primitives exist.",
+    chart: `flowchart TD
+  P["Server-resolved acting identity"] --> G["Master and mount gates"]
+  G --> S["Scratch: principal and thread"]
+  G --> M["Memories: scope and audience"]
+  G --> C["Contexts and skills: rank-filtered reads"]
+  G --> A["Artifacts: project membership and audience"]
+  G --> T["Toolspace: confined reads only"]
+  H["Authenticated staff"] --> R["Publish reviewed artifact version"]
+  A --> R`,
+  },
 );

@@ -10,7 +10,7 @@ class ExecuteContractTests(unittest.TestCase):
             "contractVersion": "sandbox.v1", "requestId": "test-1",
             "principal": {"agentId": 1, "projectId": 2},
             "command": {"executable": "sha256sum", "args": ["reports/a.txt"], "cwd": "."},
-            "timeoutMs": 1000, "limits": {"maxOutputBytes": 4096, "maxArtifactBytes": 0, "maxArtifacts": 0},
+            "timeoutMs": 1000, "inputs": [{"name": "reports/a.txt", "contentBase64": "aGVsbG8="}], "limits": {"maxOutputBytes": 4096, "maxArtifactBytes": 0, "maxArtifacts": 0},
         }
         self.policy = {"commands": frozenset({"sha256sum", "sh"}), "projects": frozenset({2})}
 
@@ -18,6 +18,7 @@ class ExecuteContractTests(unittest.TestCase):
         request = parse_execute(self.payload, **self.policy)
         self.assertEqual(request.args, ("reports/a.txt",))
         self.assertEqual(request.project_id, 2)
+        self.assertEqual(request.inputs, (("reports/a.txt", b"hello"),))
 
     def test_rejects_unapproved_fields_and_inputs(self):
         for key, value in (("args", ["a;whoami"]), ("args", ["--help"]), ("args", ["/etc/passwd"]),
@@ -34,5 +35,13 @@ class ExecuteContractTests(unittest.TestCase):
             with self.assertRaises(InvalidRequest):
                 parse_execute(self.payload, **{**self.policy, key: frozenset()})
         self.payload["timeoutMs"] = True
+        with self.assertRaises(InvalidRequest):
+            parse_execute(self.payload, **self.policy)
+        self.payload["timeoutMs"] = 1000
+        self.payload["limits"]["maxArtifacts"] = 1
+        with self.assertRaises(InvalidRequest):
+            parse_execute(self.payload, **self.policy)
+        self.payload["limits"]["maxArtifacts"] = 0
+        self.payload["command"]["args"] = ["reports/a.txt", "reports/a.txt"]
         with self.assertRaises(InvalidRequest):
             parse_execute(self.payload, **self.policy)

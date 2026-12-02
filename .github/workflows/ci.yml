@@ -40,6 +40,62 @@ jobs:
           npm run db:migrate
           npm run radof-tool -- health --json
 
+  sandbox-verify:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: sandbox-worker
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify sandbox contract and authentication primitives (not execution)
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s sandbox-worker/tests -v 2>&1 | tee "$RUNNER_TEMP/sandbox-verify.log"
+      - name: Upload sandbox primitive verification log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-verify-log
+          path: ${{ runner.temp }}/sandbox-verify.log
+
+  sandbox-topology:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and inspect isolated sandbox profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEY="$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))')"
+          echo "::add-mask::$KEY"
+          export SANDBOX_AUTH_KEYRING="ci:$KEY"
+          export SANDBOX_AUTH_ACTIVE_KEY_ID=ci
+          export SANDBOX_ALLOWED_PROJECTS=1
+          export SANDBOX_ALLOWED_COMMANDS=wc,sha256sum
+          echo "SANDBOX_AUTH_KEYRING=ci:$KEY" >> "$GITHUB_ENV"
+          echo "SANDBOX_AUTH_ACTIVE_KEY_ID=ci" >> "$GITHUB_ENV"
+          echo "SANDBOX_ALLOWED_PROJECTS=1" >> "$GITHUB_ENV"
+          echo "SANDBOX_ALLOWED_COMMANDS=wc,sha256sum" >> "$GITHUB_ENV"
+          docker compose --profile sandbox config --format json > "$RUNNER_TEMP/compose.json"
+          python3 scripts/sandbox-compose-check.py "$RUNNER_TEMP/compose.json" | tee "$RUNNER_TEMP/sandbox-topology.log"
+          docker build --target verify -t radof-sandbox-worker:local sandbox-worker 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
+          docker compose --profile sandbox up -d --no-build sandbox-worker 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
+          docker compose --profile sandbox exec -T sandbox-worker python -m unittest discover -s tests -v 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
+          docker compose --profile sandbox exec -T sandbox-worker python topology_probe.py 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
+      - name: Upload sandbox topology evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-topology-evidence
+          path: ${{ runner.temp }}/sandbox-topology.log
+      - name: Always remove sandbox containers and volumes
+        if: always()
+        run: docker compose --profile sandbox down --volumes --remove-orphans
+
   sidecar-verify:
     runs-on: ubuntu-latest
     defaults:

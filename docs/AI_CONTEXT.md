@@ -79,3 +79,16 @@ npm run radof-tool -- health --json
 ## 7. When this file is wrong
 
 This is a living policy document (exempt from timestamping per `docs/document-versioning.md` §4). If a claim in §3, §5 or §6 stops being true, fixing this file is part of the PR that broke it—the same rule the repo already applies to `/guide`.
+
+## Phase 2 trust boundaries
+
+- Internal VFS requires `SDLC_VFS_ENABLED` and the relevant mount gate, each
+  exactly `true`. Scratch is bound to principal/thread; memories to scope and
+  audience; contexts and assigned skills to rank; artifacts to current project
+  membership and audience. Publication is a separate authenticated staff action.
+- Toolspace is read-only through VFS and still requires the confined root and
+  `TOOL_FILES_ENABLED=1`. No VFS or sandbox tool is registered. CTO and COO POC
+  recommendations do not decide approvals, execute tools, or change phases.
+- Sandbox request validation and authentication are implemented, but no worker
+  endpoints, runner, deployment profile, or topology proof exist. Do not treat
+  the `sandbox-verify` CI job as evidence of execution, cleanup or egress denial.
