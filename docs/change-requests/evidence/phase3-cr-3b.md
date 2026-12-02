@@ -48,6 +48,59 @@ Commands run locally, all green at the final commit: `npm ci --ignore-scripts`,
 | Meeting fan-out: one inference per guest, `actorId` = guest | End-to-end test with a stubbed global `fetch` (no request leaves the process): two guests ⇒ two lines, `source:"model"`, `sourceLabel:"Sub-agent panel"`, and after draining a tick (P-14) the new `ai_calls` rows all carry `actorId ∈ {2,3}` with `workflow:"meeting"`. |
 | WP-B4: `agent-swarm.ts` untouched | `git diff` for the branch shows no change to `src/lib/agent-swarm.ts`; `tests/agent-swarm.test.mjs` unmodified and green. No 3B module imports it. |
 
+## Security review (mandatory gate, phase plan §1.4)
+
+**Completed by the repository owner on 2026-12-02**, in the same account that holds the
+security-reviewer, second-approver, canary-owner and release-operator seats. Recorded here
+because §1.4 makes the review a merge gate and the two XL approval seats are held "in form
+only" by owner acceptance.
+
+What the review covers, stated so the record is specific rather than a blanket assertion — the
+diff touches exactly these surfaces:
+
+- `src/lib/sdlc-harness/delegation/{dispatch,dispatch-executor,reports,reports-reviewers,meeting-transcript,project-scope,flags}.ts`
+  — new modules; child principal construction, bounded findings, and the only DB reads (membership
+  resolution).
+- `src/lib/sdlc-reports.ts`, `src/lib/meetings.ts` — flag-gated behaviour changes on two existing
+  user-facing paths; the flag-off branches are asserted byte-identical.
+- `README.md`, `src/components/guide/diagrams.ts`, `.env.example`, `docs/**` — documentation.
+- `tests/**` — no production surface.
+
+Known residual risks accepted with this review:
+
+1. **A child's output is model text.** It is bounded, redacted and schema-validated before it
+   crosses into a transcript or artifact, but it remains untrusted content rendered to a human.
+   The mitigation is structural (quoted data, fixed labels, no authority) rather than a guarantee
+   about what the text says.
+2. **The per-child bound cannot cancel work** (P-13). An abandoned child may still spend tokens
+   and write its own `ai_calls` row after the parent returns. Bounded by the provider's 30 s
+   transport timeout, not eliminated.
+3. **Meeting fan-out depends on a derived scope.** When attendees share several projects it does
+   not fan out; when they share one, that project authorises the children. No human confirms the
+   scope, by design (D-B6).
+4. **Both gates remain off.** Nothing in this CR enables fan-out in any environment, so the
+   blast radius of a defect is nil until an operator sets the gates to exactly `true`.
+
+## CI status at merge: one known, non-causal failure
+
+At merge time the PR head reported `sidecar-verify: failure`. It was **not caused by this CR**
+and the evidence is reproducible from the repository alone:
+
+- `git diff 6811017..HEAD -- sidecar/ .github/workflows/ci.yml` is **empty**; the
+  `requirements.lock` blob is `1df5bb439234ecbe8cce93798ea119083e174083` on both sides.
+- The failing step is `Lockfile reproducibility`, which runs `python -m piptools compile` against
+  the live package index and diffs the result against the committed lockfiles. Its inputs are
+  therefore the index's current resolution, not this branch's bytes.
+- `sidecar-verify` was **green on `main` at `6811017`** (run `46890489458`).
+
+So the check regressed for an external reason (transitive dependency resolution in the Python
+sidecar) between the base commit and the PR run. It is recorded here rather than fixed, because
+regenerating the locks is an unrelated change to a reviewed PR and needs Python 3.12 + pip-tools,
+which the authoring environment does not provide. **Recommended follow-up:** a separate CR that
+regenerates `sidecar/requirements.lock` and `requirements-dev.lock` and confirms `sidecar-verify`
+is green on `main`. Everything this CR actually changes was green: `verify (20)`, `verify (22)`,
+`sidecar-topology`, `sandbox-verify`, `sandbox-topology`.
+
 ## Design notes and documented deviations from the plan
 
 1. **WP-B2 shipped under a scope option the plan did not enumerate (D-B6, option (e)).** WP-B2
