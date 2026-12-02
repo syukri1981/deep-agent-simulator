@@ -1,3 +1,4 @@
+import { loadModelPlaybook } from "@/lib/sdlc-harness/model-context";
 import { loadSkillPlaybookPointers } from "@/lib/sdlc-harness/skill-pointers";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -335,20 +336,25 @@ export async function POST(req: Request) {
           const textSystemPrompt = textPromptHint
             ? `${baseSystemPrompt}\n${textPromptHint}`
             : baseSystemPrompt;
+          const excerpt = !noToolsActive && !ranToolLoop && !useToolsRequested && !visitorName
+            ? await loadModelPlaybook({ message, agent, threadId: sessionId, sessionOwnerId: session?.ownerId,
+              staffAgentId: access.mode === "session" ? access.session.agent.id : null })
+            : null;
+          const textTurns = excerpt ? [...turns.slice(0, -1), { role: "user" as const, content: message + excerpt }] : turns;
           // Character counts per layer, so a large prompt can be traced to the block that grew it.
           // Estimates for diagnostics — token counts come from the provider only.
           const promptComponents = {
             systemChars: textSystemPrompt.length,
             contextChars: contextBlock.length,
             historyChars: recentHistory.reduce((sum, h) => sum + h.content.length, 0),
-            userTurnChars: message.length,
-            totalChars: textSystemPrompt.length + turns.reduce((sum, turn) => sum + turn.content.length, 0),
+            userTurnChars: message.length + (excerpt?.length ?? 0),
+            totalChars: textSystemPrompt.length + textTurns.reduce((sum, turn) => sum + turn.content.length, 0),
           };
           reply = await callProvider(
             model,
             model.modelId,
             textSystemPrompt,
-            turns,
+            textTurns,
             sessionId,
             {
               defaultUserAgent: ws.requestOptions.defaultUserAgent,

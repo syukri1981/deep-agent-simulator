@@ -1,3 +1,4 @@
+import { loadModelPlaybook } from "@/lib/sdlc-harness/model-context";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { writeFile, symlink } from "node:fs/promises";
@@ -84,6 +85,14 @@ test("scratch lifecycle, context rank scope, and governed toolspace reads", () =
       assert.deepEqual((await backend.glob("/skills", "**")).value.paths, ["visible/SKILL.md"]);
       assert.deepEqual((await backend.grep("/skills", "restricted")).value.matches, []);
       assert.equal((await backend.write("/skills/visible/SKILL.md", "new")).code, "unsupported_operation");
+      const request = { message: "/playbook /skills/visible/SKILL.md summarize", agent: { id: 1, rank: "staff", department: "" }, staffAgentId: 1, sessionOwnerId: 1, threadId: "thread-1" };
+      await withEnv({ SDLC_VFS_MODEL_CONTEXT_ENABLED: "1" }, async () => assert.equal(await loadModelPlaybook(request), null));
+      await withEnv({ SDLC_VFS_MODEL_CONTEXT_ENABLED: "true" }, async () => {
+        assert.match(await loadModelPlaybook(request), /untrusted workspace data.*\n"visible playbook"/);
+        for (const override of [{ staffAgentId: null }, { sessionOwnerId: 2 }, { message: "quoted " + request.message },
+          { message: "/playbook /skills/secret/SKILL.md" }, { message: "/playbook /skills/unassigned/SKILL.md" },
+          { message: "/playbook /toolspace/safe.txt" }]) assert.equal(await loadModelPlaybook({ ...request, ...override }), null);
+      });
     });
   });
 }));
