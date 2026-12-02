@@ -1,3 +1,6 @@
+import PocAdvisoryReviews from "@/components/tool-approvals/PocAdvisoryReviews";
+import { reviewToolRequest } from "@/lib/poc-approval-review";
+import { getTool } from "@/lib/tooling/registry";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireStaffAccess } from "@/lib/auth/session";
@@ -138,6 +141,13 @@ export default async function ToolApprovalPage({
             events or AI telemetry.
           </p>
         </section>
+      )}
+
+      {decidable && (
+        <details className="space-y-2 rounded-xl bg-paper p-4 ring-1 ring-line">
+          <summary className="cursor-pointer font-semibold">Review with CTO and COO (POC)</summary>
+          <PocAdvisoryReviews reviews={reviewToolRequest(getTool(view.toolName, view.toolVersion)?.risk, !!preview && !preview.unavailable && !preview.truncated)} />
+        </details>
       )}
 
       {!view.tokenValid && (

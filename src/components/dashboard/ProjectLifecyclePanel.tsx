@@ -11,6 +11,8 @@ import {
   resolveProjectStatusRequest,
   setProjectPhaseStatus,
 } from "@/app/actions";
+import PocAdvisoryReviews from "@/components/tool-approvals/PocAdvisoryReviews";
+import { reviewPhaseDecision } from "@/lib/poc-approval-review";
 import ProjectionPanel from "@/components/risk/ProjectionPanel";
 import VerificationPanel from "@/components/dashboard/VerificationPanel";
 import { BotAvatar, Chip, LocalTime, Progress, type Tone } from "@/components/ui";
@@ -128,6 +130,7 @@ function PhaseRow({
   const meta = phaseMeta(phase.phase);
   const [busy, setBusy] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<PhaseStatus>("completed");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [open, setOpen] = useState(false);
   const canMove = canUpdateProjectStatus(role).ok;
@@ -222,6 +225,19 @@ function PhaseRow({
           </button>
         </div>
       </div>
+
+      {canMove && (
+        <details className="space-y-2 rounded-lg p-3 ring-1 ring-line">
+          <summary className="cursor-pointer text-[13px] font-semibold">Review a phase change with CTO and COO (POC)</summary>
+          <label className="block text-[13px]">
+            Proposed status (preview only)
+            <select className="field ml-2" value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value as PhaseStatus)}>
+              {(Object.keys(PHASE_STATUS_LABEL) as PhaseStatus[]).map((status) => <option key={status} value={status}>{PHASE_STATUS_LABEL[status]}</option>)}
+            </select>
+          </label>
+          <PocAdvisoryReviews reviews={reviewPhaseDecision(phase.status, reviewStatus, { reviews: reviewCount, reports: reportCount })} />
+        </details>
+      )}
 
       {message && (
         <p role={message.tone === "error" ? "alert" : "status"} className={`mt-2 text-[12px] font-medium ${message.tone === "error" ? "text-clay-800" : "text-mint-800"}`}>
