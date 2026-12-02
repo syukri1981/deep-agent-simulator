@@ -435,8 +435,8 @@ test("bounded synchronous fan-out", (t) =>
   }));
 
 test("the dispatcher exports no fire-and-forget surface and registers no tool", async () => {
-  const module = await import("@/lib/sdlc-harness/delegation/dispatch");
-  const exports = Object.keys(module);
+  const loaded = await import("@/lib/sdlc-harness/delegation/dispatch");
+  const exports = Object.keys(loaded);
   for (const name of exports) {
     assert.ok(!/^(launch|enqueue|start|detach|fire)/i.test(name), `fire-and-forget export: ${name}`);
   }
