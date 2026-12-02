@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/*.test.mjs",
     "qa:vfs": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-vfs*.test.mjs",
+    "qa:delegation": "node --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-delegation.mjs",
     "skills:sync": "node --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/skills-sync.mjs"
   },
   "dependencies": {
