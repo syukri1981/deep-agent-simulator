@@ -86,13 +86,13 @@ Public routes: `/login`, `/tour`, `/tour/gate`, `/api/health`, `/api/mcp` (beare
 | Tooling protocols | Model Context Protocol via `@modelcontextprotocol/sdk` (`/api/mcp` HTTP, `npm run mcp:stdio` stdio) |
 | Notifications | Telegram (grammY), Discord, WhatsApp (Cloud API / Twilio), SMTP/Nodemailer e-mail |
 | Validation | Zod at ingress, hand-written bounded parsers in the tool harness |
-| Runtime | Node.js ≥ 20 (Docker: `node:20-alpine`; development verified on Node 22) |
+| Runtime | Node.js ≥ 20.18.1 (Docker: `node:20-alpine`; CI verifies Node 20 and 22) |
 
 ## Quick start
 
 ### Prerequisites
 
-- Node.js ≥ 20 and npm ≥ 10
+- Node.js ≥ 20.18.1 and npm ≥ 10
 - No database server required — SQLite/libSQL is embedded by default (or point `TURSO_DATABASE_URL` at Turso).
 
 ### Setup
@@ -130,13 +130,21 @@ Fail-closed by design: the routes 404/refuse when the flag is off, the employee 
 ### Verify
 
 ```bash
-npm run typecheck   # tsc --noEmit — passes on this commit
-npm run lint        # eslint .       — passes on this commit
-npm run build       # production build — passes on this commit (26 pages, 17 API routes)
-npm start           # serve the build; /api/health returns {"ok":true}
+npm ci --ignore-scripts
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint .
+npm test            # 89 top-level tests / 196 total test cases on the Phase 0 head
+npm run build       # production build — 31 pages and 21 API routes
+
+# Use a new scratch path; never point this check at a developer or production database.
+export DATABASE_URL="file:/tmp/radof-phase0-scratch.db"
+npm run db:migrate
+npm run radof-tool -- health --json
 ```
 
-> `npm test` runs the Node test suite through `scripts/register-app-loader.mjs`. Test fixtures remain excluded from the production image; the loader is shipped for the read-only `radof-tool` CLI.
+`.github/workflows/ci.yml` runs every command above as blocking checks on Node 20 and Node 22, including the scratch migration and operator health check. `radof-tool health` exiting successfully is not proof that default-disabled capabilities are enabled or that the harness is production-ready.
+
+> `npm test` uses `scripts/register-app-loader.mjs`; stdio MCP uses `scripts/radof-mcp-loader.mjs`. Both entry points share TypeScript transpilation and alias/relative resolution, run on Node 20/22, and load the real `server-only` package under `--conditions=react-server`. Test fixtures remain excluded from the production image; the loaders are shipped for the read-only operator and MCP entry points.
 
 ## Running with Docker
 
@@ -184,7 +192,7 @@ Most-used variables (details in `.env.example`):
 | --- | --- |
 | Database | `DATABASE_URL` (default `file:./ratih-ai.db`), `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (remote libSQL) |
 | AI providers | `OPENAI_API_KEY[_2..3]`, `ANTHROPIC_API_KEY[_2]`, `GEMINI_API_KEY[_2]`, `OPENCODE_API_KEY[_2]`, `OPENCODE_PAYG_API_KEY[_2]` |
-| Tool harness | `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_*_ENABLED`, `TOOLSPACE_ROOT`, `RADOF_TOOL_HOST_DIR`, `APPROVAL_TOKEN_SECRET`, `TOOL_APPROVER_EMAILS`, `APP_URL` |
+| Tool harness | `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_*_ENABLED`, `TOOLSPACE_ROOT`, `TOOL_CLI_ALLOWLIST`, `TOOL_HTTP_ALLOW_PRIVATE`, `RADOF_TOOL_HOST_DIR`, `APPROVAL_TOKEN_SECRET`, `TOOL_APPROVER_EMAILS`, `APP_URL` |
 | Telegram M3 | `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (≥32), `TOOL_APPROVER_TELEGRAM_IDS` (numeric user ids — never usernames) |
 | Other channels | `DISCORD_*`, `WHATSAPP_*` (or `TWILIO_*`), `EMAIL_*` / `RESEND_API_KEY` / `SENDGRID_API_KEY` / `POSTMARK_API_KEY`, `COMMAND_TOKEN_SECRET` |
 | Verification | `RASQ_BASE_URL`, `RASQ_TIMEOUT_MS`, `TOOL_RASQ_AI_ENDPOINT` (unset = links-only mode, no verdicts recorded) |
@@ -204,7 +212,7 @@ flowchart TD
 ```
 
 - `src/lib/**` modules import `server-only`; the client bundle never sees them.
-- Domain services never import `src/app` or `src/components`. Shared workspace DTO types live in `src/lib/types.ts`.
+- Domain services must not import `src/app` or `src/components`. Shared workspace DTO types live in `src/lib/types.ts`. One pre-existing exception remains at `src/lib/notifications/remoteExecution.ts:213-216`; it is outside Phase 0 and is not permission to add new upward imports.
 - Authorization is **re-checked on the server for every write**; the `radof-project-role` cookie selects a simulated view, never an identity. Rank rules (`src/lib/project-policy.ts`, `hierarchy.ts`) decide who may open/archive projects, move SDLC phases, call meetings and read context documents.
 - Migrations are the only DDL path: `drizzle-kit generate` produces `drizzle/<timestamp>_<name>/` (SQL + snapshot), applied by `drizzle-kit migrate` or by the runtime self-migrator on first workspace access.
 
@@ -236,8 +244,11 @@ flowchart LR
 
 The harness (`src/lib/tooling/`) is the only path to external effects. It is **code-owned, not configuration-owned**:
 
-- **Static registry** (`registry.ts`) — 17 tools, no runtime registration API:
-  `files.list/read/create/update/move/archive` (rooted at `/toolspace`), `db.projects.list/get`, `db.tasks.list/create/update`, `db.phases.update` (with a hard deny-list: `auth_users`, `auth_sessions`, `ai_models`, `approval_requests`, `remote_execution_jobs`, `notification_log`, `notifications`, `audit_runs`, `audit_archive_marks`, `ai_calls`, `tool_execution_*`), `cli.run` (no shell; `cwd` confined to the workspace root; optional `TOOL_CLI_ALLOWLIST`), `http.browse` / `http.request` (http/https only — loopback and private ranges are blocked unless `TOOL_HTTP_ALLOW_PRIVATE=1`; bodies capped at 32 KB and truncated — SSRF-guarded), `media.render_chart` / `media.generate_image`. Each tool declares `risk: read|write|destructive`, an `approval` mode, `timeoutMs` and a `maxResultBytes` cap (16 KB – 64 KB).
+- **Static registry** (`registry.ts`) — exactly 17 frozen tools, no runtime registration API:
+  `files.list/read/create/update/move/archive` (rooted at `/toolspace`), `db.projects.list/get`, `db.tasks.list/create/update`, `db.phases.update` (with a hard deny-list: `auth_users`, `auth_sessions`, `ai_models`, `approval_requests`, `remote_execution_jobs`, `notification_log`, `notifications`, `audit_runs`, `audit_archive_marks`, `ai_calls`, `tool_execution_*`), `cli.run`, `http.browse` / `http.request`, and `media.render_chart` / `media.generate_image`. Each tool declares `risk: read|write|destructive`, an `approval` mode, `timeoutMs` and a `maxResultBytes` cap (16 KB – 64 KB).
+- **CLI execution boundary** — `TOOL_CLI_ALLOWLIST` is mandatory and contains case-sensitive exact executable names; unset, blank, prefix/suffix, and wildcard-like values do not enable anything. `TOOLSPACE_ROOT` defaults to `/toolspace`, never the application repository. Authorization and execution both resolve the real root/cwd and deny absolute, escaping, missing, or symlink-escaping directories. Spawn uses no shell, ignores stdin, bounds output/time, and gives the child only configured `PATH`, `LANG`, `TZ`, plus a synthesized toolspace `HOME`—never provider, database, approval, MCP, or npm secrets.
+- **HTTP egress boundary** — `http.browse` and `http.request` normalize HTTP(S) URLs before numeric IPv4/IPv6 classification, including mapped IPv4 and special-use ranges. Each hop performs one `dns.lookup(..., {all:true})`, denies empty/mixed/private/reserved answers as applicable, and connects through a fresh Undici dispatcher pinned to the validated address set without rewriting the URL hostname, HTTP `Host`, HTTPS SNI, or certificate identity. Redirects are manual and capped at three followed hops; every hop is revalidated, HTTPS→HTTP is denied, and cross-origin credentials are stripped. Existing response caps remain in force.
+- **Private override and scope limits** — exact `TOOL_HTTP_ALLOW_PRIVATE=1` can permit only private/local destinations outside production; `NODE_ENV=production` makes it inert, and reserved/invalid addresses always remain denied. It does not skip DNS or pinning. These controls are **not a container/VM sandbox or application-wide firewall**. An allowlisted executable remains trusted code, realpath checks are not a race-free OS sandbox, and separate outbound paths—including `media.generate_image`, providers, and Agent Swarm—are not covered by this HTTP guard.
 - **One orchestrator** (`orchestrator.ts`) validates the envelope, checks arguments against JSON-schema + prototype-pollution guards, enforces idempotency keys, applies the authorization predicate **twice** (queue entry and pre-execution), and records an event for every transition (`tool_execution_events` is append-only, hashes only).
 - **MCP access** uses the same orchestrator: `/api/mcp` (bearer, HMAC-signed bot tokens minted by `npm run mcp:token`, rotatable via `MCP_AUTH_SECRET`) and `npm run mcp:stdio` for local clients. Rate-limited (`mcp-rate-limit.ts`).
 - **Read-only operator CLI** (`npm run radof-tool`) inspects health, registered policy and individual requests; it cannot approve, execute or write.
@@ -363,11 +374,11 @@ Smart workstation verification on **2026-11-27** (Node v22.22.3, npm 10.9.8; cur
 Findings from the review, in decreasing severity:
 
 1. **`package-lock.json` was missing** while `Dockerfile`, `compose.yaml` and any `npm ci` flow hard-require it (`COPY package.json package-lock.json ./` fails the build outright). **Restored on this branch** (`npm install` on 2026-11-26; `npm ci --ignore-scripts` now succeeds). If you regenerate the lockfile, keep both files in sync.
-2. **Test/app loader availability.** This change adds the missing `tests/` harness entry and moves the shared TypeScript/alias loader to `scripts/register-app-loader.mjs`; package scripts and the Docker runtime now reference the shipped loader. Tests remain excluded from the production image.
-3. **No CI.** `.github/workflows` does not exist; branch protection, required checks and secret scanning are unconfigured. The repo now has issue/PR templates (this branch) to support one.
+2. **Loader portability (resolved in Phase 0).** The app and MCP entry points now share direct TypeScript transpilation plus alias/relative resolution on Node 20 and 22, with real `server-only` loading. Tests remain excluded from the production image.
+3. **CI workflow added; repository settings remain human-owned.** `.github/workflows/ci.yml` now runs the blocking Node 20/22 matrix. Branch protection, required-check selection and secret scanning are not configured by this change and still require a GitHub administrator.
 4. **Database filename drift**: `.env.example` sets `file:./ratih-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./ratih.db`. Harmless (env wins) but confusing — pick one.
 5. **`next.config.ts` carries a personal tunnel origin** (`donated-untrue-hydroxide.ngrok-free.dev`) in `allowedDevOrigins`. Dev-only, but it should be env-driven or removed before exposing a deployed instance.
-6. **No `engines`** in `package.json`; Docker pins Node 20, development warns on ESLint 9.39.4 (deprecated) — pin `node >=20` and refresh the ESLint major when convenient.
+6. **Runtime floor (resolved in Phase 0).** `package.json` now requires Node `>=20.18.1`, matching the direct `undici@7.30.2` runtime dependency; CI verifies Node 20 and 22.
 7. **LICENSE is a single line** (`COPYRIGHT © 2026 PT Radius Data Solusi`) — fine for proprietary, but make the all-rights-reserved intent explicit.
 8. **IDR formatting**: money is integer rupiah (no minor unit in circulation) — deliberate; keep every finance amount a `bigint`-safe integer, never a float.
 9. **`AUTH_DISABLED=1`** is honoured in production-adjacent paths; the banner only helps if read — do not ship it enabled.
@@ -386,7 +397,7 @@ Naming follows the code's own milestone tags (Dockerfile header, `.env.example`,
 
 1. Open a **Change Request** from [`.github/ISSUE_TEMPLATE/change-request.md`](.github/ISSUE_TEMPLATE/change-request.md).
 2. Follow the agentic workflow in [`docs/agentic-change-request-workflow.md`](docs/agentic-change-request-workflow.md) — triage → plan (mini-ADR) → implementation → verification → human approval → merge. In-repo prompt and CR artifacts are UTC datetime-prefixed per [`docs/document-versioning.md`](docs/document-versioning.md).
-3. Non-negotiables: `npm run typecheck && npm run lint && npm run build` green; no secrets in the diff; migrations generated, never hand-written; `/guide` and this README updated when a flow changes; write tools stay behind the harness.
+3. Non-negotiables: `npm run typecheck && npm run lint && npm test && npm run build` green, with the Node 20/22 `ci` matrix passing on the PR head; no secrets in the diff; migrations generated, never hand-written; `/guide` and this README updated when a flow changes; write tools stay behind the harness.
 4. Use conventional-style commits (`feat:`, `fix:`, `docs:`…), one logical change per commit, and reference the change-request number in the PR.
 
 ## License

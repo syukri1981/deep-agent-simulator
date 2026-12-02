@@ -209,6 +209,27 @@ export const GUIDE_DIAGRAMS: GuideDiagram[] = [
   T --> U["Runs exactly once<br/>succeeded or failed"]
   L --> E`,
   },
+  {
+    key: "tool-egress-boundary",
+    title: "The CLI and HTTP execution boundaries",
+    caption:
+      "The orchestrator re-authorizes immediately before execution. Write tools still require a human approval decision. These checks bound the built-in CLI and HTTP tools; they are not a container sandbox, process isolation boundary, or application-wide egress firewall.",
+    chart: `flowchart TD
+  A["Approved request or read call"] --> B["Orchestrator re-authorizes<br/>arguments, policy and tool predicate"]
+  B --> C{"Registered adapter"}
+  C -->|"cli.run"| D["Exact case-sensitive allowlist<br/>unset or blank denies all"]
+  D --> E["Real toolspace and cwd realpath<br/>absolute, escaping and symlink escapes denied"]
+  E --> F["Spawn without a shell<br/>stdin ignored; bounded streams and timeout"]
+  F --> G["Child environment only<br/>PATH · synthesized HOME · LANG · TZ"]
+  C -->|"http.browse / http.request"| H["Normalize HTTP(S) URL<br/>classify numeric IPv4 and IPv6"]
+  H --> I["One DNS lookup per hop<br/>validate every returned address"]
+  I --> J["Fresh pinned Undici agent<br/>original Host, HTTPS SNI and certificates"]
+  J --> K["Manual redirect handling<br/>three hops; deny downgrade; strip credentials"]
+  K -->|"next validated hop"| H
+  G --> L["Bounded tool result<br/>safe error category and audit event"]
+  K -->|"final response"| L
+  M["Non-production override only<br/>private/local, never reserved or invalid"] -.-> I`,
+  },
 
 ];
 

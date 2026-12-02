@@ -17,6 +17,8 @@
 - [ ] `npm ci --ignore-scripts` — clean install
 - [ ] `npm run typecheck` — passes
 - [ ] `npm run lint` — passes
+- [ ] `npm test` — passes; record top-level and total test counts
+- [ ] `ci` workflow — `verify (20)` and `verify (22)` both pass on this PR head
 - [ ] `npm run build` — passes
 - [ ] `npm start` + `curl localhost:3000/api/health` → `{"ok":true}`
 - [ ] Migrations: `npm run db:migrate` on a scratch DB (or N/A — no schema change)

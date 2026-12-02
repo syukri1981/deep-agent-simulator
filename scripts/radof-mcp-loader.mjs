@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -41,9 +41,10 @@ export async function load(url, context, nextLoad) {
   const filename = fileURLToPath(url);
   if (!filename.startsWith(sourceRoot) || !/\.tsx?$/.test(filename)) return nextLoad(url, context);
 
-  const loaded = await nextLoad(url, context);
-  if (loaded.source === undefined || loaded.source === null) return loaded;
-  const source = typeof loaded.source === "string" ? loaded.source : Buffer.from(loaded.source).toString("utf8");
+  // Do not delegate TypeScript to nextLoad: Node 20 rejects the extension before
+  // this hook can transpile it. Reading here keeps `--import` and `--loader` on
+  // the same supported path across both production and verification runtimes.
+  const source = readFileSync(filename, "utf8");
   const transpiled = typescript.transpileModule(source, {
     compilerOptions: {
       target: typescript.ScriptTarget.ES2022,

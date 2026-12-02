@@ -162,7 +162,7 @@ Automatic: secret scan of the diff, deny-listed file globs (`.env*`, `**/secret*
 ### Stage 6 — Human review & merge (human)
 
 - PR from the [`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md); reviewer checks plan conformance, not just code style.
-- Required: green CI (once configured — see finding #3 in the README), approving review, no unresolved conversations, plan satisfied or re-approved.
+- Required: the `.github/workflows/ci.yml` `ci` workflow is green on the PR head for both `verify (20)` and `verify (22)`, with approving review, no unresolved conversations, and the plan satisfied or re-approved. Creating the workflow does not itself enable branch protection; a GitHub administrator must select the required checks.
 - Merge method: **squash** for S/M/L (keeps `main` legible for agents), **merge commit** only if the CR explicitly wants the granular history.
 - XL CRs require two approving reviews. The merger is accountable for the merge; agents cannot approve.
 
