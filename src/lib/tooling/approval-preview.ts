@@ -112,6 +112,50 @@ async function filePreview(toolName: string, raw: Record<string, unknown>): Prom
   };
 }
 
+/**
+ * `files.edit` (CR-2A): show the expected hash, the bounded old/new text, and a diff between the
+ * current file body and the body that would result from the replacement. The current body is read
+ * from the tool root; when it cannot be read the diff is stated as unavailable, never guessed.
+ */
+async function fileEditPreview(toolName: string, raw: Record<string, unknown>): Promise<ApprovalPreview> {
+  const relative = typeof raw.path === "string" ? raw.path : "";
+  const safe = safeRelativePath(relative);
+  if (!safe) return unavailable(toolName, "Preview unavailable: the path is outside the tool root.");
+  const oldText = typeof raw.oldText === "string" ? raw.oldText : "";
+  const newText = typeof raw.newText === "string" ? raw.newText : "";
+  const expectedHash = typeof raw.expectedHash === "string" ? raw.expectedHash : "";
+  const replaceAll = raw.replaceAll === true;
+  const current = await readToolFile(safe);
+  if (!current.ok) {
+    return unavailable(toolName, `Preview unavailable: the current file could not be read (${current.reason}).`);
+  }
+  const proposed = replaceAll ? current.text.split(oldText).join(newText) : current.text.replace(oldText, newText);
+  const oldHead = firstLines(oldText, PREVIEW_MAX_LINES);
+  const newHead = firstLines(newText, PREVIEW_MAX_LINES);
+  const diff = boundedDiff(current.text, proposed, PREVIEW_MAX_DIFF_LINES);
+  const lines: string[] = [
+    `path: ${safe}`,
+    `expected: ${expectedHash ? `${expectedHash.slice(0, 12)}…` : "(missing)"}`,
+    `replaceAll: ${replaceAll ? "yes" : "no"}`,
+    "",
+    "--- oldText",
+    ...oldHead.lines,
+    "+++ newText",
+    ...newHead.lines,
+    "",
+    "--- current",
+    "+++ proposed",
+    ...diff.lines,
+  ];
+  const bounded = boundPreview(lines);
+  return {
+    toolName,
+    lines: bounded.lines,
+    truncated: bounded.truncated || oldHead.truncated || newHead.truncated || diff.truncated,
+    unavailable: null,
+  };
+}
+
 /** One `<field>: <current> → <proposed>` line per submitted field, masked and bounded. */
 function fieldLines(label: string, current: unknown, proposed: unknown): string {
   return `${label}: ${isSecretShapedKey(label) ? "[masked]" : formatValue(current)} → ${formatValue(proposed, PREVIEW_MAX_VALUE_CHARS)}`;
@@ -189,6 +233,9 @@ export async function buildApprovalPreview(input: {
   try {
     if (input.toolName === "files.create" || input.toolName === "files.update") {
       return await filePreview(input.toolName, raw);
+    }
+    if (input.toolName === "files.edit") {
+      return await fileEditPreview(input.toolName, raw);
     }
     if (input.toolName === "db.tasks.update") return await taskUpdatePreview(input.toolName, raw);
     if (input.toolName === "db.tasks.create") return await taskCreatePreview(input.toolName, raw);

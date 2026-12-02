@@ -11,6 +11,10 @@ const SAMPLE_TOOLS = [
   { name: "files.list", capability: "files", risk: "read", description: "List files inside toolspace" },
   { name: "files.read", capability: "files", risk: "read", description: "Read a file inside toolspace" },
   { name: "files.create", capability: "files", risk: "write", description: "Create a file inside toolspace" },
+  { name: "files.read_range", capability: "files", risk: "read", description: "Read a line range from a file in toolspace" },
+  { name: "files.glob", capability: "files", risk: "read", description: "Find toolspace files matching a glob pattern" },
+  { name: "files.grep", capability: "files", risk: "read", description: "Search toolspace file contents for a literal string" },
+  { name: "files.edit", capability: "files", risk: "write", description: "Surgically edit a file in toolspace" },
   { name: "db.projects.list", capability: "database", risk: "read", description: "List projects" },
   { name: "db.tasks.create", capability: "database", risk: "write", description: "Create a task" },
   { name: "http.browse", capability: "http", risk: "write", description: "Browse a webpage" },
@@ -68,6 +72,32 @@ test("returns empty suggestions when agent has no available tools", () => {
     availableTools: [],
   });
   assert.deepEqual(suggestions, []);
+});
+
+test("Phase 2 CR-2A search and surgical-edit tools are suggested for matching intent", () => {
+  const grep = suggestChatTools({
+    message: "Search the toolspace files for the text TODO",
+    availableTools: SAMPLE_TOOLS,
+  });
+  assert.ok(grep.some((item) => item.name === "files.grep"));
+
+  const glob = suggestChatTools({
+    message: "Find files matching the pattern *.md",
+    availableTools: SAMPLE_TOOLS,
+  });
+  assert.ok(glob.some((item) => item.name === "files.glob"));
+
+  const range = suggestChatTools({
+    message: "Read the line range of the toolspace file starting at offset 40",
+    availableTools: SAMPLE_TOOLS,
+  });
+  assert.ok(range.some((item) => item.name === "files.read_range"));
+
+  const edit = suggestChatTools({
+    message: "Make a surgical patch text change to the toolspace file",
+    availableTools: SAMPLE_TOOLS,
+  });
+  assert.ok(edit.some((item) => item.name === "files.edit"));
 });
 
 test("prompt hints reflect text-first mode and preferred tool opt-in", () => {

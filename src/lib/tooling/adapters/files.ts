@@ -19,6 +19,19 @@ const FILE_RESULT_MAX_BYTES = 50_000;
 const FILE_PATH_MAX = 255;
 const RESERVED_WINDOWS_NAME = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
 
+// Phase 2 (CR-2A) bounded search / range / surgical-edit limits. Every value is a hard cap
+// enforced before any filesystem scan; the orchestrator additionally enforces maxResultBytes.
+const READ_RANGE_OFFSET_MAX = 1_000_000;
+const READ_RANGE_LIMIT_MAX = 2_000;
+const GLOB_PATTERN_MAX = 200;
+const GLOB_LIMIT_MAX = 200;
+const GREP_PATTERN_MAX = 200;
+const GREP_MAX_MATCHES_MAX = 500;
+const SEARCH_SCAN_MAX = 5_000;
+const SEARCH_DEPTH_MAX = 8;
+const MATCH_TEXT_MAX = 200;
+const EDIT_TEXT_MAX = 50_000;
+
 interface PathInput {
   path: string;
 }
@@ -47,6 +60,51 @@ interface FileReadResult {
   content: string;
   bytes: number;
   truncated: boolean;
+}
+interface ReadRangeInput extends PathInput {
+  offset: number;
+  limit: number;
+}
+interface GlobInput {
+  pattern: string;
+  path?: string;
+  limit: number;
+}
+interface GrepInput {
+  pattern: string;
+  path?: string;
+  glob?: string;
+  maxMatches: number;
+}
+interface EditInput extends PathInput {
+  oldText: string;
+  newText: string;
+  expectedHash: string;
+  replaceAll: boolean;
+}
+interface ReadRangeResult {
+  content: string;
+  startLine: number;
+  endLine: number;
+  totalLines: number;
+  bytes: number;
+  truncated: boolean;
+  contentHash: string;
+}
+interface GlobResult {
+  entries: { path: string; size: number; modifiedAt: string }[];
+  truncated: boolean;
+}
+interface GrepResult {
+  matches: { path: string; line: number; text: string }[];
+  truncated: boolean;
+  filesScanned: number;
+}
+interface EditResult {
+  path: string;
+  bytes: number;
+  contentHash: string;
+  occurrences: number;
 }
 
 function boundReadResult(content: string, fileBytes: number): FileReadResult {
@@ -293,6 +351,165 @@ async function atomicReplace(root: string, relativePath: string, target: string,
   } finally {
     await fs.unlink(temporary).catch(() => undefined);
   }
+}
+
+/** Split text into lines; a trailing newline terminates the last line rather than adding one. */
+function splitLines(content: string): string[] {
+  if (content === "") return [];
+  const lines = content.split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+/**
+ * Validate a glob pattern. Only `*`, `**` and `?` are wildcards; every other character is a
+ * literal. Character classes, braces, negation and backslashes are rejected so a pattern can
+ * never widen into a regex or escape the toolspace.
+ */
+function parseGlobPattern(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.length < 1 || value.length > GLOB_PATTERN_MAX) {
+    throw new InvalidToolArgumentError(`${field} must be 1–${GLOB_PATTERN_MAX} characters`);
+  }
+  if (value.startsWith("/") || value.includes("\\") || value.includes("//")) {
+    throw new InvalidToolArgumentError(`${field} must be a relative glob pattern`);
+  }
+  if (!/^[A-Za-z0-9._\-*?/]+$/.test(value)) {
+    throw new InvalidToolArgumentError(`${field} contains an unsupported character`);
+  }
+  if (value.split("/").some((segment) => segment === "." || segment === "..")) {
+    throw new InvalidToolArgumentError(`${field} must not contain . or .. segments`);
+  }
+  return value;
+}
+
+/** Convert a validated glob to an anchored RegExp. `**` crosses `/`; `*` and `?` do not. */
+function globToRegExp(pattern: string): RegExp {
+  let source = "^";
+  let index = 0;
+  while (index < pattern.length) {
+    const character = pattern[index];
+    if (character === "*") {
+      if (pattern[index + 1] === "*") {
+        if (pattern[index + 2] === "/") {
+          source += "(?:.*/)?";
+          index += 3;
+        } else {
+          source += ".*";
+          index += 2;
+        }
+      } else {
+        source += "[^/]*";
+        index += 1;
+      }
+    } else if (character === "?") {
+      source += "[^/]";
+      index += 1;
+    } else if ("/+|()^${}.[]\\".includes(character)) {
+      source += `\\${character}`;
+      index += 1;
+    } else {
+      source += character;
+      index += 1;
+    }
+  }
+  source += "$";
+  return new RegExp(source);
+}
+
+interface WalkedEntry {
+  /** Path relative to the toolspace root, POSIX separators. */
+  path: string;
+  isFile: boolean;
+  size: number;
+  modifiedAt: string;
+}
+
+/**
+ * Walk the toolspace under `base` (a root-relative directory, "" for the root) collecting
+ * non-symlink, non-special entries. Reserved locations (`.git`, `.trash`, `.tooling-*`) are
+ * never descended into or returned. Stops at `SEARCH_SCAN_MAX` entries and reports truncation.
+ */
+async function walkEntries(
+  root: string,
+  base: string,
+  context: ToolExecutionContext,
+): Promise<{ entries: WalkedEntry[]; truncated: boolean }> {
+  const entries: WalkedEntry[] = [];
+  let truncated = false;
+  const walk = async (directory: string, depth: number): Promise<void> => {
+    if (truncated) return;
+    assertNotAborted(context);
+    const absolute = directory ? path.join(root, ...directory.split("/")) : root;
+    let listing: Awaited<ReturnType<typeof fs.opendir>>;
+    try {
+      listing = await fs.opendir(absolute);
+    } catch {
+      return;
+    }
+    for await (const item of listing) {
+      if (truncated) return;
+      assertNotAborted(context);
+      const name = item.name;
+      const lower = name.toLowerCase();
+      if (lower === ".git" || lower === ".trash" || lower.startsWith(".tooling-")) continue;
+      const relative = directory ? `${directory}/${name}` : name;
+      const candidate = path.join(root, ...relative.split("/"));
+      let stat: Awaited<ReturnType<typeof fs.lstat>>;
+      try {
+        stat = await fs.lstat(candidate);
+      } catch {
+        continue;
+      }
+      if (stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory())) continue;
+      if (entries.length >= SEARCH_SCAN_MAX) {
+        truncated = true;
+        return;
+      }
+      entries.push({
+        path: relative,
+        isFile: stat.isFile(),
+        size: stat.size,
+        modifiedAt: stat.mtime.toISOString(),
+      });
+      if (stat.isDirectory() && depth < SEARCH_DEPTH_MAX) {
+        await walk(relative, depth + 1);
+      }
+    }
+  };
+  await walk(base, 1);
+  return { entries, truncated };
+}
+
+/** Read one regular file as UTF-8 text, enforcing the shared byte cap and binary rejection. */
+async function readTextFile(root: string, relativePath: string): Promise<{ text: string; bytes: number }> {
+  const { target } = await inspectPath(root, relativePath, { filesOnly: true });
+  const handle = await fs.open(target, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0)).catch((error: unknown) => {
+    throw toSafeFsError(error, "The file could not be opened safely.");
+  });
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new ToolExecutionError("denied", "Special files are not allowed in toolspace.");
+    if (stat.size > FILE_BYTES_MAX) {
+      throw new ToolExecutionError("validation", `File exceeds the ${FILE_BYTES_MAX}-byte operation limit.`);
+    }
+    const buffer = await handle.readFile();
+    if (buffer.includes(0)) throw new ToolExecutionError("validation", "Binary file — use list to inspect.");
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      throw new ToolExecutionError("validation", "The file is not valid UTF-8 text.");
+    }
+    return { text, bytes: buffer.byteLength };
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+}
+
+/** Count non-overlapping occurrences of a non-empty needle. */
+function countOccurrences(haystack: string, needle: string): number {
+  if (needle === "") return 0;
+  return haystack.split(needle).length - 1;
 }
 
 const filesList: RegisteredTool<ListInput, FileListResult> = {
@@ -624,6 +841,272 @@ const filesArchive: RegisteredTool<PathInput, { archivedAt: string }> = {
   },
 };
 
+const filesReadRange: RegisteredTool<ReadRangeInput, ReadRangeResult> = {
+  name: "files.read_range",
+  version: 1,
+  description: "Read a bounded 1-based line range from one UTF-8 toolspace file.",
+  capability: "files",
+  risk: "read",
+  approval: "never",
+  timeoutMs: 5_000,
+  maxResultBytes: 50_000,
+  inputJsonSchema: {
+    type: "object",
+    properties: {
+      path: { type: "string", minLength: 1, maxLength: FILE_PATH_MAX },
+      offset: { type: "integer", minimum: 1, maximum: READ_RANGE_OFFSET_MAX },
+      limit: { type: "integer", minimum: 1, maximum: READ_RANGE_LIMIT_MAX },
+    },
+    required: ["path"],
+    additionalProperties: false,
+  },
+  parseInput(value) {
+    const input = argumentObject(value, ["path", "offset", "limit"]);
+    return {
+      path: parsePath(input.path),
+      offset: parseOptionalInteger(input.offset, "offset", 1, 1, READ_RANGE_OFFSET_MAX),
+      limit: parseOptionalInteger(input.limit, "limit", 200, 1, READ_RANGE_LIMIT_MAX),
+    };
+  },
+  async execute(args, context) {
+    const root = await ensureToolspace(context);
+    const { text } = await readTextFile(root, args.path);
+    const lines = splitLines(text);
+    const totalLines = lines.length;
+    const startIndex = args.offset - 1;
+    const endIndex = Math.min(startIndex + args.limit, totalLines);
+    const slice = startIndex < totalLines ? lines.slice(startIndex, endIndex) : [];
+    const content = slice.join("\n");
+    const bytes = Buffer.byteLength(content, "utf8");
+    return {
+      content,
+      startLine: args.offset,
+      endLine: startIndex < totalLines ? endIndex : totalLines,
+      totalLines,
+      bytes,
+      truncated: endIndex < totalLines,
+      contentHash: sha256Hex(text),
+    };
+  },
+};
+
+const filesGlob: RegisteredTool<GlobInput, GlobResult> = {
+  name: "files.glob",
+  version: 1,
+  description: "Find toolspace files and directories matching a bounded glob pattern.",
+  capability: "files",
+  risk: "read",
+  approval: "never",
+  timeoutMs: 5_000,
+  maxResultBytes: 50_000,
+  inputJsonSchema: {
+    type: "object",
+    properties: {
+      pattern: { type: "string", minLength: 1, maxLength: GLOB_PATTERN_MAX },
+      path: { type: "string", minLength: 1, maxLength: FILE_PATH_MAX },
+      limit: { type: "integer", minimum: 1, maximum: GLOB_LIMIT_MAX },
+    },
+    required: ["pattern"],
+    additionalProperties: false,
+  },
+  parseInput(value) {
+    const input = argumentObject(value, ["pattern", "path", "limit"]);
+    return {
+      pattern: parseGlobPattern(input.pattern, "pattern"),
+      ...(input.path !== undefined ? { path: parsePath(input.path) } : {}),
+      limit: parseOptionalInteger(input.limit, "limit", 100, 1, GLOB_LIMIT_MAX),
+    };
+  },
+  async execute(args, context) {
+    const root = await ensureToolspace(context);
+    let base = "";
+    if (args.path !== undefined) {
+      await inspectPath(root, args.path, { directoriesOnly: true });
+      base = args.path;
+    }
+    const matcher = globToRegExp(args.pattern);
+    const { entries, truncated: walkTruncated } = await walkEntries(root, base, context);
+    const matched: GlobResult["entries"] = [];
+    let truncated = walkTruncated;
+    for (const entry of entries) {
+      const relativeToBase = base ? entry.path.slice(base.length + 1) : entry.path;
+      if (!matcher.test(relativeToBase)) continue;
+      if (matched.length >= args.limit) {
+        truncated = true;
+        break;
+      }
+      matched.push({ path: entry.path, size: entry.size, modifiedAt: entry.modifiedAt });
+    }
+    matched.sort((left, right) => left.path.localeCompare(right.path, "en"));
+    return { entries: matched, truncated };
+  },
+};
+
+const filesGrep: RegisteredTool<GrepInput, GrepResult> = {
+  name: "files.grep",
+  version: 1,
+  description: "Search toolspace file contents for a literal string, bounded and in-process.",
+  capability: "files",
+  risk: "read",
+  approval: "never",
+  timeoutMs: 5_000,
+  maxResultBytes: 50_000,
+  inputJsonSchema: {
+    type: "object",
+    properties: {
+      pattern: { type: "string", minLength: 1, maxLength: GREP_PATTERN_MAX },
+      path: { type: "string", minLength: 1, maxLength: FILE_PATH_MAX },
+      glob: { type: "string", minLength: 1, maxLength: GLOB_PATTERN_MAX },
+      maxMatches: { type: "integer", minimum: 1, maximum: GREP_MAX_MATCHES_MAX },
+    },
+    required: ["pattern"],
+    additionalProperties: false,
+  },
+  parseInput(value) {
+    const input = argumentObject(value, ["pattern", "path", "glob", "maxMatches"]);
+    const pattern = parseString(input.pattern, "pattern", GREP_PATTERN_MAX);
+    if (pattern.length < 1) throw new InvalidToolArgumentError("pattern must not be empty");
+    return {
+      pattern,
+      ...(input.path !== undefined ? { path: parsePath(input.path) } : {}),
+      ...(input.glob !== undefined ? { glob: parseGlobPattern(input.glob, "glob") } : {}),
+      maxMatches: parseOptionalInteger(input.maxMatches, "maxMatches", 100, 1, GREP_MAX_MATCHES_MAX),
+    };
+  },
+  async execute(args, context) {
+    const root = await ensureToolspace(context);
+    let base = "";
+    let singleFile: string | null = null;
+    if (args.path !== undefined) {
+      const inspected = await inspectPath(root, args.path);
+      if (inspected.stat?.isFile()) {
+        singleFile = args.path;
+      } else if (inspected.stat?.isDirectory()) {
+        base = args.path;
+      } else {
+        throw new ToolExecutionError("validation", "The requested path is not a file or directory.");
+      }
+    }
+    const globMatcher = args.glob !== undefined ? globToRegExp(args.glob) : null;
+    const matches: GrepResult["matches"] = [];
+    let truncated = false;
+    let filesScanned = 0;
+    const scanFile = async (relativePath: string): Promise<void> => {
+      if (truncated) return;
+      assertNotAborted(context);
+      let text: string;
+      try {
+        ({ text } = await readTextFile(root, relativePath));
+      } catch {
+        // Binary, oversized or unreadable files are skipped, never fatal to the search.
+        filesScanned += 1;
+        return;
+      }
+      filesScanned += 1;
+      const lines = splitLines(text);
+      for (let index = 0; index < lines.length; index += 1) {
+        if (lines[index].includes(args.pattern)) {
+          if (matches.length >= args.maxMatches) {
+            truncated = true;
+            return;
+          }
+          matches.push({
+            path: relativePath,
+            line: index + 1,
+            text: Array.from(lines[index]).slice(0, MATCH_TEXT_MAX).join(""),
+          });
+        }
+      }
+    };
+    if (singleFile !== null) {
+      await scanFile(singleFile);
+    } else {
+      const { entries, truncated: walkTruncated } = await walkEntries(root, base, context);
+      truncated = walkTruncated;
+      for (const entry of entries) {
+        if (!entry.isFile) continue;
+        if (globMatcher) {
+          const relativeToBase = base ? entry.path.slice(base.length + 1) : entry.path;
+          if (!globMatcher.test(relativeToBase)) continue;
+        }
+        await scanFile(entry.path);
+        if (truncated) break;
+      }
+    }
+    matches.sort((left, right) => left.path.localeCompare(right.path, "en") || left.line - right.line);
+    return { matches, truncated, filesScanned };
+  },
+};
+
+const filesEdit: RegisteredTool<EditInput, EditResult> = {
+  name: "files.edit",
+  version: 1,
+  description: "Surgically replace text in one file; requires the current SHA-256 hash and approval.",
+  capability: "files",
+  risk: "write",
+  approval: "required",
+  timeoutMs: 5_000,
+  maxResultBytes: 50_000,
+  inputJsonSchema: {
+    type: "object",
+    properties: {
+      path: { type: "string", minLength: 1, maxLength: FILE_PATH_MAX },
+      oldText: { type: "string", minLength: 1, maxLength: EDIT_TEXT_MAX },
+      newText: { type: "string", maxLength: EDIT_TEXT_MAX },
+      expectedHash: { type: "string", minLength: 64, maxLength: 64 },
+      replaceAll: { type: "boolean" },
+    },
+    required: ["path", "oldText", "newText", "expectedHash"],
+    additionalProperties: false,
+  },
+  parseInput(value) {
+    const input = argumentObject(value, ["path", "oldText", "newText", "expectedHash", "replaceAll"]);
+    const oldText = parseString(input.oldText, "oldText", EDIT_TEXT_MAX);
+    if (oldText.length < 1) throw new InvalidToolArgumentError("oldText must not be empty");
+    const newText = parseString(input.newText, "newText", EDIT_TEXT_MAX);
+    const expectedHash = input.expectedHash;
+    if (typeof expectedHash !== "string" || !/^[a-f\d]{64}$/i.test(expectedHash)) {
+      throw new InvalidToolArgumentError("expectedHash must be a SHA-256 hex digest");
+    }
+    if (input.replaceAll !== undefined && typeof input.replaceAll !== "boolean") {
+      throw new InvalidToolArgumentError("replaceAll must be a boolean");
+    }
+    return {
+      path: parsePath(input.path),
+      oldText,
+      newText,
+      expectedHash: expectedHash.toLowerCase(),
+      replaceAll: input.replaceAll === true,
+    };
+  },
+  async execute(args, context) {
+    const root = await ensureToolspace(context);
+    const { target, parent } = await checkParentDirectory(root, args.path);
+    return withPathLocks(root, [args.path], async () => {
+      const inspected = await inspectPath(root, args.path, { filesOnly: true });
+      if (!inspected.stat) throw new ToolExecutionError("not_found", "No file exists at that path.");
+      const { text: current } = await readTextFile(root, args.path);
+      if (sha256Hex(current) !== args.expectedHash) {
+        throw new ToolExecutionError("conflict", "The file changed since it was read; edit requires a matching expected hash.");
+      }
+      const occurrences = countOccurrences(current, args.oldText);
+      if (occurrences === 0) {
+        throw new ToolExecutionError("conflict", "The text to replace was not found in the file.");
+      }
+      if (occurrences > 1 && !args.replaceAll) {
+        throw new ToolExecutionError("conflict", "The text to replace occurs more than once; set replaceAll to replace every occurrence.");
+      }
+      const next = args.replaceAll ? current.split(args.oldText).join(args.newText) : current.replace(args.oldText, args.newText);
+      const content = Buffer.from(next, "utf8");
+      if (content.byteLength > FILE_BYTES_MAX) {
+        throw new ToolExecutionError("validation", `Content exceeds the ${FILE_BYTES_MAX}-byte operation limit.`);
+      }
+      await atomicReplace(root, args.path, target, parent, content, context);
+      return { path: args.path, bytes: content.byteLength, contentHash: sha256Hex(next), occurrences };
+    });
+  },
+};
+
 export const FILE_TOOLS: RegisteredToolEntry[] = [
   eraseRegisteredTool(filesList),
   eraseRegisteredTool(filesRead),
@@ -631,4 +1114,23 @@ export const FILE_TOOLS: RegisteredToolEntry[] = [
   eraseRegisteredTool(filesUpdate),
   eraseRegisteredTool(filesMove),
   eraseRegisteredTool(filesArchive),
+  eraseRegisteredTool(filesReadRange),
+  eraseRegisteredTool(filesGlob),
+  eraseRegisteredTool(filesGrep),
+  eraseRegisteredTool(filesEdit),
 ];
+
+/**
+ * Pure path/confinement helpers shared with the Phase 2 virtual filesystem (CR-2B). Exporting
+ * them does not change any registered tool; the `/toolspace/` mount reuses this exact logic so
+ * there is a single confinement implementation.
+ */
+export {
+  FILE_BYTES_MAX,
+  FILE_PATH_MAX,
+  FILE_RESULT_MAX_BYTES,
+  ensureToolspace,
+  inspectPath,
+  parsePath,
+  resolveInside,
+};

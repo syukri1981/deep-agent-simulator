@@ -4,6 +4,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+// Phase 2 CR-2A added files.read_range, files.glob, files.grep and files.edit (17 → 21).
+// This inventory is the versioned registry contract; any change needs its own CR.
 const EXPECTED_TOOLS = [
   "files.list",
   "files.read",
@@ -11,6 +13,10 @@ const EXPECTED_TOOLS = [
   "files.update",
   "files.move",
   "files.archive",
+  "files.read_range",
+  "files.glob",
+  "files.grep",
+  "files.edit",
   "db.projects.list",
   "db.projects.get",
   "db.tasks.list",
@@ -50,10 +56,10 @@ test("app loader imports the tooling graph and real server-only boundary", async
   assert.equal(cli.cliRunTool.name, "cli.run");
 });
 
-test("frozen registry retains the exact 17-tool manifest and safety metadata", async () => {
+test("frozen registry retains the exact 21-tool manifest and safety metadata", async () => {
   const { TOOLS } = await import("@/lib/tooling/registry");
   assert.deepEqual(TOOLS.map((tool) => tool.name), EXPECTED_TOOLS);
-  assert.equal(new Set(TOOLS.map((tool) => `${tool.name}@${tool.version}`)).size, 17);
+  assert.equal(new Set(TOOLS.map((tool) => `${tool.name}@${tool.version}`)).size, 21);
   assert.equal(Object.isFrozen(TOOLS), true);
   for (const tool of TOOLS) {
     assert.ok(["read", "write", "destructive"].includes(tool.risk), tool.name);
