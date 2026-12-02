@@ -1323,3 +1323,43 @@ export const sdlcArtifacts = sqliteTable(
   },
   (t) => [uniqueIndex("sdlc_artifacts_version_idx").on(t.projectId, t.phase, t.path, t.version)],
 );
+
+/** Phase 3C: isolated, default-off async work ledger. No existing table is repurposed. */
+export const agentAsyncTasks = sqliteTable("agent_async_tasks", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull().default("task"),
+  parentKey: text("parent_key").notNull(),
+  launchKey: text("launch_key").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  bodyHash: text("body_hash").notNull(),
+  projectId: integer("project_id"),
+  parentAgentId: integer("parent_agent_id"),
+  childAgentId: integer("child_agent_id"),
+  externalTaskId: text("external_task_id"),
+  status: text("status").notNull(),
+  version: integer("version").notNull().default(0),
+  attempt: integer("attempt").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  deadlineAt: integer("deadline_at").notNull(),
+  claimToken: text("claim_token"),
+  claimExpiresAt: integer("claim_expires_at"),
+  errorCode: text("error_code"),
+  resumeStatus: text("resume_status").notNull().default("none"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [
+  uniqueIndex("agent_async_tasks_launch_idx").on(t.parentKey, t.launchKey),
+  uniqueIndex("agent_async_tasks_idempotency_idx").on(t.parentKey, t.idempotencyKey),
+  uniqueIndex("agent_async_tasks_external_id_idx").on(t.externalTaskId),
+  index("agent_async_tasks_reconcile_idx").on(t.kind, t.status, t.deadlineAt),
+]);
+
+/** The only supported event operation is append; application code must not update or delete. */
+export const agentAsyncTaskEvents = sqliteTable("agent_async_task_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  taskId: text("task_id").notNull().references(() => agentAsyncTasks.id),
+  sequence: integer("sequence").notNull(),
+  event: text("event").notNull(),
+  detail: text("detail").notNull().default(""),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [uniqueIndex("agent_async_task_events_sequence_idx").on(t.taskId, t.sequence)]);
