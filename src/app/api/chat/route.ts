@@ -1,3 +1,4 @@
+import { loadSkillPlaybookPointers } from "@/lib/sdlc-harness/skill-pointers";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
@@ -252,7 +253,7 @@ export async function POST(req: Request) {
         ...recentHistory.map((h) => ({ role: h.role === "assistant" ? ("assistant" as const) : ("user" as const), content: h.content })),
         { role: "user", content: message },
       ];
-      const baseSystemPrompt = buildSystemPrompt(agent, ws, visitorName || undefined, message, memory, masterPrompt, contextBlock, steer, directive, decisionContext);
+      const baseSystemPrompt = buildSystemPrompt(agent, ws, visitorName || undefined, message, memory, masterPrompt, contextBlock, steer, directive, decisionContext, await loadSkillPlaybookPointers(agent.id, agent.rank));
 
       // Agent chat runs text inference first by default. Tools are advertised only when the user
       // explicitly opts in (`useTools: true`) or confirms a pending one-time challenge token, and

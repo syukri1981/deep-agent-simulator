@@ -4,6 +4,8 @@ import { writeFile, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { withEnv, withScratchDatabase } from "./support/tooling-test-utils.mjs";
 import { createCompositeBackend } from "@/lib/sdlc-harness/composite-backend";
+import { loadSkillPlaybookPointers } from "@/lib/sdlc-harness/skill-pointers";
+import { skillPromptLine } from "@/lib/skills";
 import { parseVirtualPath } from "@/lib/sdlc-harness/virtual-path";
 
 const principal = { agentId: 1, rank: "staff", department: "", threadId: "thread-1", sessionId: "session-1", projectIds: [] };
@@ -68,5 +70,28 @@ test("scratch lifecycle, context rank scope, and governed toolspace reads", () =
     assert.equal((await dispatch("delete", "/scratch/log")).code, "unsupported_operation");
     assert.equal((await backend.read("/toolspace/safe.txt")).value.content, "safe");
     for (const mount of ["memories", "artifacts", "skills"]) assert.equal((await backend.read(`/${mount}/x`)).code, "disabled");
+    await db.insert(schema.skills).values([
+      { id: 1, name: "Visible", slug: "visible", playbookMarkdown: "visible playbook", playbookAudience: "staff" },
+      { id: 2, name: "Secret", slug: "secret", playbookMarkdown: "restricted playbook", playbookAudience: "manager" },
+      { id: 3, name: "Unassigned", slug: "unassigned", playbookMarkdown: "restricted playbook", playbookAudience: "staff" },
+    ]);
+    await db.insert(schema.agentSkills).values([{ agentId: 1, skillId: 1 }, { agentId: 1, skillId: 2 }]);
+    await withEnv({ SDLC_VFS_SKILLS_ENABLED: "true", SDLC_SKILLS_DISCLOSURE_ENABLED: "true" }, async () => {
+      assert.deepEqual([...await loadSkillPlaybookPointers(1, "staff")], [[1, { slug: "visible", audience: "staff" }]]);
+      assert.equal((await backend.read("/skills/visible/SKILL.md")).value.content, "visible playbook");
+      for (const slug of ["secret", "unassigned"]) assert.equal((await backend.read(`/skills/${slug}/SKILL.md`)).code, "not_found");
+      assert.deepEqual((await backend.ls("/skills")).value.paths, ["visible/SKILL.md"]);
+      assert.deepEqual((await backend.glob("/skills", "**")).value.paths, ["visible/SKILL.md"]);
+      assert.deepEqual((await backend.grep("/skills", "restricted")).value.matches, []);
+      assert.equal((await backend.write("/skills/visible/SKILL.md", "new")).code, "unsupported_operation");
+    });
   });
 }));
+
+
+test("skill pointers preserve the old prompt by default and honor audience", () => {
+  const skill = { name: "Review", category: "Quality", definition: "Check changes", playbook: { slug: "review", audience: "manager" } };
+  assert.equal(skillPromptLine([skill]), "Review — Check changes");
+  assert.equal(skillPromptLine([skill], 160, "staff"), "Review — Check changes");
+  assert.equal(skillPromptLine([skill], 160, "manager"), "Review — Check changes (Quality) [playbook: /skills/review/SKILL.md]");
+});

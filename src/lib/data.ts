@@ -143,7 +143,7 @@ export async function getWorkspace(): Promise<Workspace> {
   ] = await Promise.all([
     db.select().from(s.agents).where(eq(s.agents.isRetired, false)).orderBy(asc(s.agents.sortOrder), asc(s.agents.id)),
     db.select().from(s.aiModels).orderBy(asc(s.aiModels.id)),
-    db.select().from(s.skills).orderBy(asc(s.skills.category), asc(s.skills.name)),
+    db.select({ id: s.skills.id, name: s.skills.name, category: s.skills.category, definition: s.skills.definition }).from(s.skills).orderBy(asc(s.skills.category), asc(s.skills.name)),
     db.select().from(s.agentSkills),
     db.select().from(s.projects).orderBy(asc(s.projects.id)),
     db.select().from(s.projectMembers),

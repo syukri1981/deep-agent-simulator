@@ -403,3 +403,20 @@ Naming follows the code's own milestone tags (Dockerfile header, `.env.example`,
 ## License
 
 © 2026 PT Radius Data Solusi. All rights reserved. See [LICENSE](LICENSE). This repository and its documentation are proprietary; do not distribute without written permission.
+
+### SDLC virtual files and skill playbooks
+
+The internal virtual filesystem is default-off and does not add any external tools.
+`npm run qa:vfs` exercises it against temporary local SQLite databases. Operators can
+set the master gate and individual mount gates in `.env.example`; only the literal
+`true` enables a gate. Disable the relevant gates to roll back behavior without
+removing persisted data.
+
+Skill bundles are authored under `.agents/skills/<slug>/SKILL.md`. Run
+`npm run skills:sync -- --check` to validate repository bundles without writing
+the database. After applying migrations, `npm run skills:sync` backfills
+unambiguous slugs and imports validated bundles into the configured database.
+Existing non-empty DB playbooks win; an intentional override requires
+`npm run skills:sync -- --force --reason "Reviewed change"`. Review the reported
+conflicts and retain the command output for forced changes. Runtime skill reads
+come only from the database, and recommended tools do not grant permissions.

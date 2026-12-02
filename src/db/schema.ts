@@ -40,7 +40,12 @@ export const skills = sqliteTable("skills", {
   // How the bot should use the skill. Written into every prompt that mentions the skill,
   // so the CEO can tune behaviour without editing personas one by one.
   definition: text("definition").notNull().default(""),
-});
+  slug: text("slug"),
+  playbookMarkdown: text("playbook_markdown"),
+  recommendedTools: text("recommended_tools", { mode: "json" }).$type<string[]>(),
+  sdlcPhases: text("sdlc_phases", { mode: "json" }).$type<string[]>(),
+  playbookAudience: text("playbook_audience"),
+}, (t) => [uniqueIndex("skills_slug_idx").on(t.slug)]);
 
 export const agents = sqliteTable("agents", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -1309,6 +1314,7 @@ export const sdlcArtifacts = sqliteTable(
     content: text("content").notNull(),
     contentSha256: text("content_sha256").notNull(),
     byteLength: integer("byte_length").notNull(),
+    audience: text("audience"),
     status: text("status", { enum: ["draft", "published"] }).notNull().default("draft"),
     authorAgentId: integer("author_agent_id").notNull().references(() => agents.id),
     sourceThreadId: text("source_thread_id").notNull(),

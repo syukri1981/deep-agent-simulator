@@ -1,3 +1,4 @@
+import { RANK_META, type Rank } from "./hierarchy";
 /**
  * AI skills and their definitions.
  *
@@ -98,8 +99,21 @@ export function skillBrief(skill: Pick<SkillDTO, "name" | "definition">, maxDefi
 }
 
 /** The prompt line for a bot's skills, empty when it has none. */
-export function skillPromptLine(skills: Pick<SkillDTO, "name" | "definition">[], maxDefinition = 160): string {
-  return skills.map((skill) => skillBrief(skill, maxDefinition)).join("; ");
+export type SkillPlaybookPointer = { slug: string; audience: Rank };
+
+export function skillPromptLine(skills: (Pick<SkillDTO, "name" | "definition"> & { category?: string; playbook?: SkillPlaybookPointer })[], maxDefinition = 160, viewer?: Rank): string {
+  return skills.map((skill) => {
+    const brief = skillBrief(skill, maxDefinition);
+    const playbook = skill.playbook;
+    if (!viewer || !playbook || !isSkillSlug(playbook.slug)
+      || !(RANK_META[playbook.audience]?.level >= RANK_META[viewer]?.level)) return brief;
+    const category = skill.category?.trim().replace(/\s+/g, " ").slice(0, MAX_SKILL_CATEGORY);
+    return `${brief}${category ? ` (${category})` : ""} [playbook: /skills/${playbook.slug}/SKILL.md]`;
+  }).join("; ");
+}
+
+export function isSkillSlug(value: string): boolean {
+  return value.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 }
 
 /** The skill's own definition, falling back to the seeded catalogue entry. */

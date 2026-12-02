@@ -27,6 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run skills:sync -- --check
       - run: npm test
       - run: npm run build
       - name: Scratch SQLite migration and operator health

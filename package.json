@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/*.test.mjs",
-    "qa:vfs": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-vfs.test.mjs"
+    "qa:vfs": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-vfs*.test.mjs",
+    "skills:sync": "node --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/skills-sync.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
@@ -42,6 +43,7 @@
     "server-only": "^0.0.1",
     "three": "^0.187.0",
     "undici": "7.30.2",
+    "yaml": "2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

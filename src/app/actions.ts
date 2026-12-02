@@ -2623,3 +2623,11 @@ export async function archiveChatFeedback(): Promise<ActionResult<{ hidden: numb
     return { ok: false, error: "The chat feedback archive failed. Nothing was hidden. Please try again." };
   }
 }
+
+/** Publish a reviewed artifact version. This is not a model or registry operation. */
+export async function publishSdlcArtifact(projectId: number, artifactId: number, expectedHash: string) {
+  const access = await requireStaffAccess();
+  if (access.mode !== "session") return { ok: false as const, message: "An authenticated staff session is required." };
+  const { publishArtifactForStaff } = await import("@/lib/sdlc-harness/publish-artifact");
+  return publishArtifactForStaff(access.session.agent.id, projectId, artifactId, expectedHash);
+}

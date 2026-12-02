@@ -1,0 +1,1 @@
+ALTER TABLE `sdlc_artifacts` ADD `audience` text;
