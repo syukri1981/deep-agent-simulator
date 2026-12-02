@@ -1,0 +1,40 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Scratch SQLite migration and operator health
+        shell: bash
+        run: |
+          DB_PATH="${{ runner.temp }}/ratih-ci-${{ matrix.node }}.db"
+          export DATABASE_URL="file:$DB_PATH"
+          unset TURSO_DATABASE_URL TURSO_AUTH_TOKEN DATABASE_AUTH_TOKEN
+          rm -f "$DB_PATH" "$DB_PATH-shm" "$DB_PATH-wal"
+          npm run db:migrate
+          npm run radof-tool -- health --json
