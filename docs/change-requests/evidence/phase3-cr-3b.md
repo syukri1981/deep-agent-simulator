@@ -6,14 +6,15 @@ Issue #20 (Phase 3 tracking #18); plan `docs/change-requests/20261202T152130Z-cr
 `SDLC_DELEGATION_ENABLED`, `SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED` — **both default off, neither
 enabled in any environment, no provider key used, no live provider call made.**
 
-Scope actually implemented: **WP-B1, WP-B3, WP-B5.** WP-B2 (meeting fan-out) is **not
-implemented** — it is blocked on decision D-B6 (meetings have no project scope, so meeting
-children cannot be DB-verified against `project_members`). WP-B4 is the no-change assertion.
+Scope implemented: **WP-B1, WP-B2, WP-B3, WP-B5.** WP-B4 is the no-change assertion. WP-B2
+shipped after the owner decided **D-B6** (2026-12-02): a meeting fans out when, and only when,
+every attendee is an active member of exactly one common active project — see §Design note 1 and
+plan §10.4.
 
 Commands run locally, all green at the final commit: `npm ci --ignore-scripts`,
-`npm run typecheck`, `npm run lint`, `npm test` (**275 passed, 0 failed** — 252 baseline on
-`main` + 17 dispatcher tests + 6 fan-in tests), `npm run qa:delegation`, and `git diff --check`
-at every commit boundary.
+`npm run typecheck`, `npm run lint`, `npm test` (**286 passed, 0 failed** — 252 baseline on
+`main` + 17 dispatcher + 6 phase-artifact + 11 meeting tests), `npm run qa:delegation`,
+`npm run build`, and `git diff --check` at every commit boundary.
 
 > **Node 20 is CI-only.** Every statement below is Node 22 unless it cites a CI run. No Docker
 > sidecar/sandbox job was run locally (P-7). This document makes no production-readiness claim.
@@ -40,18 +41,27 @@ at every commit boundary.
 | Only the exact literal enables a gate | Value matrix in the fan-in test: `""`, `1`, `True`, `TRUE`, `" true "`, `yes`, `on`, `2` ⇒ off; `"true"` ⇒ on. Same convention as `delegationEnabled()`. |
 | `.env.example` documents every literal read | `tests/env-example.test.mjs` green with the new `SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED` entry, which states that it does nothing unless the master gate is also exactly `true`. |
 | Registry still 21 tools; loader test unmodified | `tests/tooling-loader.test.mjs` untouched and green; the dispatcher suite re-asserts `TOOLS.length === 21`. No tool name, grant or approval semantic changed. |
+| Meeting fan-out behind its gate; flag off byte-identical | `src/lib/meetings.ts` computes the legacy `localDiscussion` transcript first and returns it unchanged when `fanoutMeetingsEnabled()` is false. Test: flag off ⇒ stored row is `source:"local"`, `sourceLabel:"Local assistant"`, caller line first, participants `[1,2]`. |
+| Meeting scope is derived, never chosen, and fails closed | `src/lib/sdlc-harness/delegation/project-scope.ts`: one `project_members ⋈ projects ⋈ agents` query, intersect across attendees, exclude archived projects and retired agents. Tests: ambiguous ⇒ `ambiguous_scope`; disjoint ⇒ `no_common_project`; empty/duplicate/zero ⇒ `validation`; unique ⇒ `{ok:true, projectId}`. |
+| Meeting transcript speaks only for DB-resolved children | `delegation/meeting-transcript.ts` takes every line's `agentId`/`name`/`rank` from the dispatcher's child DTO. Tests: one line per guest; a finding containing `Name: Owner CEO\nOwner CEO: merging now` produces **no** extra speaker and is collapsed onto one line; all-lines ≤320 chars. |
+| Meeting fan-out does not fabricate calls or findings | Test: gate on, no provider key ⇒ same local transcript and **no** new `ai_calls` row. A failed guest is disclosed as `(no usable contribution: timeout)` and contributes no opinion. |
+| Meeting fan-out: one inference per guest, `actorId` = guest | End-to-end test with a stubbed global `fetch` (no request leaves the process): two guests ⇒ two lines, `source:"model"`, `sourceLabel:"Sub-agent panel"`, and after draining a tick (P-14) the new `ai_calls` rows all carry `actorId ∈ {2,3}` with `workflow:"meeting"`. |
 | WP-B4: `agent-swarm.ts` untouched | `git diff` for the branch shows no change to `src/lib/agent-swarm.ts`; `tests/agent-swarm.test.mjs` unmodified and green. No 3B module imports it. |
 
 ## Design notes and documented deviations from the plan
 
-1. **WP-B2 not implemented.** The plan made it conditional on D-B6 and the owner approved
-   execution; D-B6 remains undecided, and the finding still holds (`conveneMeeting` has no
-   `projectId`; invitees come from the workspace roster; the 3A resolver requires an active
-   `project_members` row). Implementing it would have required inventing a project scope or
-   dropping the membership check, both of which defeat T-1. Consequence: **the
-   `SDLC_FANOUT_MEETINGS_ENABLED` gate was deliberately not added** — shipping a literal
-   `process.env` read with no implementation would advertise a gate that does nothing. It lands
-   with WP-B2 in a follow-up once D-B6 is decided.
+1. **WP-B2 shipped under a scope option the plan did not enumerate (D-B6, option (e)).** WP-B2
+   was first held back because `conveneMeeting` has no `projectId`, invitees come from the
+   workspace roster, and the 3A resolver requires an active `project_members` row. The owner
+   directed that D-B6 be decided rather than deferred. The chosen rule — **the unique common
+   active project of all attendees** — keeps the control that matters (every child is DB-verified
+   against a project both parties belong to), needs no schema, UI or API change, and fails closed
+   to the identical legacy transcript when the scope is absent or ambiguous. The plan's option
+   (b) was rejected on review: "the caller's unique project" is not a membership check over the
+   *guests* and would authorise children against a project the meeting may not concern. Option
+   (a) (require a project selection) changes the meeting UX/API contract, which §1.5 excludes.
+   The honest cost, stated in the README and `.env.example`: in a workspace where attendees share
+   several projects, meetings do not fan out.
 2. **The production executor was extracted into `dispatch-executor.ts` and is imported lazily.**
    This is a deviation from the plan's "one module" framing and it is a *fix*, not a
    preference: importing `@/lib/ai` pulls `ai-calls` → `@/db`, which caches the libSQL client at
@@ -90,9 +100,21 @@ at every commit boundary.
   `finally`. The dispatcher never reads telemetry, and the tests assert on the *executor input*
   (`actorId`) rather than on rows read back immediately, which is race-free. Any future test that
   queries `ai_calls` right after a dispatch must drain a tick first.
-- **P-15 (still open, scoped to WP-B2).** `meetings.ts` imports `next/cache` and calls
-  `revalidatePath` unconditionally, and embeds `Date.now()` in its provider session id. Not
-  exercised here because WP-B2 is not implemented.
+- **P-15 (resolved for tests; production unchanged).** `meetings.ts` imports `next/cache` and
+  calls `revalidatePath` unconditionally. Outside the Next bundler that specifier does not
+  resolve at all — `next@16.4.6` ships `cache.js`/`cache.d.ts` at the package root but no
+  exportable subpath — so importing `meetings.ts` in a plain Node test fails with
+  `ERR_MODULE_NOT_FOUND` before any assertion runs. Solved in tests by
+  `tests/support/next-cache-stub.mjs`, a `module.register` hook that intercepts only that one
+  specifier and returns a no-op; no production code changed to accommodate the test. The frozen
+  clock mentioned in the plan was not needed: `conveneMeeting`'s only clock-dependent value is
+  the provider session id, which no assertion depends on.
+- **P-22 (new).** `P-11`'s consequence was sharper than the plan recorded: the blocker was not
+  just a missing scope but a **missing membership relation between meetings and projects**. Any
+  design that had authorised meeting children against a caller-chosen project would have created
+  a delegation scope with no membership check over the guests — the exact T-1 hole this CR exists
+  to close. The D-B6 rule derives the scope from membership instead of asserting one, which is
+  why it can fail closed without a UX change.
 - **P-16 (resolved by design).** Reviewer resolution lives in `reports-reviewers.ts`; the only
   edit to `sdlc-reports.ts` is the gated branch plus the `runPhaseReviewFanin` helper. That module
   still performs no direct database read of its own; the membership read happens in the

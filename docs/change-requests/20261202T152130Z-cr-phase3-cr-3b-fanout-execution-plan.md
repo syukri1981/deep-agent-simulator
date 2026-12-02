@@ -3,7 +3,8 @@
 ```text
 Version:    20261202T152130Z
 Status:     approved for execution by the owner ("Approved. Execute the plan", 2026-12-02) —
-            implementation in progress on arena/20d1ee3f; WP-B2 blocked on D-B6
+            implementation complete on arena/20d1ee3f (WP-B1, WP-B2, WP-B3, WP-B5; WP-B4 no-change);
+            decisions D-B6 and D-B11 recorded in §10.4/§10.5 — see the evidence file for results
 Supersedes: 20261202T120556Z-cr-phase3-multi-agent-sdlc-gate-governance-plan.md (amended by,
             and superseded in favour of, 20261202T122347Z — this document restates only CR-3B)
             20261202T133955Z-cr-phase3-cr-3b-fanout-execution-plan.md (unmerged draft, open
@@ -67,12 +68,12 @@ Predecessors are satisfied: CR-3A is merged at `6811017` (PR #25, §2.1) with it
 flag-name convention (D5) stand; issue #20 is open. Baseline CI at the branch point is green
 (run `46890489458`, all six jobs, §2.1).
 
-**3B is not approvable as one lump commit** — it is approvable as the six work packages in §5,
-because WP-B2 contains a **blocking unresolved ambiguity** (P-11/D-B6: meetings have no project
-scope, so no DB-verifiable child membership exists for meeting invitees today). This plan
-therefore recommends an explicit **split decision** for the owner: approve the corridor
-WP-B0 → WP-B1 → WP-B3 → WP-B5 immediately, and gate WP-B2 on D-B6. That recommendation is
-itself pending (D-B3, D-B6).
+**Approved and executed.** The original verdict gated WP-B2 on an unresolved ambiguity
+(P-11/D-B6: meetings carried no project scope, so no DB-verifiable child membership existed for
+meeting invitees). D-B6 is now decided (§10.4) — the unique common active project of all
+attendees — so all five work packages have shipped or been discharged: WP-B1, WP-B2, WP-B3 and
+WP-B5 landed, and WP-B4 is the recorded no-change. What remains is not design work but process:
+the recorded human security review and the owner's release decision.
 
 Remaining gates before any implementation: (a) explicit owner approval of this document ("3B
 GO"); (b) the mandatory human security review recorded against the `src/lib/sdlc-harness/**`
@@ -207,7 +208,7 @@ otherwise unverifiable (no existing test touches either surface).
   (`audit.ts`: name pattern, ≤12 fields, ≤500 chars, redacted, never throws). Counts and ids
   only — no brief text, no findings text, no secrets.
 
-#### WP-B2 — `conveneMeeting` fan-out (`src/lib/meetings.ts`) — **BLOCKED on D-B6**
+#### WP-B2 — `conveneMeeting` fan-out (`src/lib/meetings.ts`) — **shipped under D-B6 (§10.4)**
 
 - **Insertion point:** after authorization/invite checks and `meetingFacts`
   (`meetings.ts:152-191`), around the existing single-model block (`meetings.ts:217-290`). The
@@ -218,7 +219,9 @@ otherwise unverifiable (no existing test touches either surface).
   from the **workspace roster** via `checkInvite` (`meetings.ts:184-191`) — there is no
   `projectId` anywhere in `ConveneInput`. The 3A resolver **requires** an active
   `project_members` row, so a meeting invitee has no DB-verifiable delegation membership today.
-  Fan-out therefore cannot be implemented honestly until the owner chooses a scope (D-B6).
+  Fan-out therefore could not be implemented honestly until a scope was chosen. It has been: the
+  unique common active project of all attendees (§10.4), which needs no schema or UI change and
+  fails closed to the local transcript when the scope is absent or ambiguous.
   Substituting a fake `projectId` is explicitly rejected.
 - **If D-B6 resolves to a project scope:** one dispatcher run per non-caller participant
   (≤ `MAX_INVITEES = 8`, `meetings.ts:29`), brief derived from kind/place/agenda and the child's
@@ -399,12 +402,12 @@ hold **no** approval authority; their output is advisory evidence only.
 | **D-B3** | Concurrency cap, per-child wall-clock bound, per-child model-call budget, and the timeout **mechanism** (P-13) | Caps: children/batch 8 (= `MAX_INVITEES`) vs 3 (reviewer roles); concurrency 1 (serial) / 2 / 3; timeout 20 s / 25 s / 45 s; calls per child 1. Mechanism: (a) race + abandon (no cancellation); (b) 45 s so the provider's own 30 s timeout always fires first; (c) add an optional `signal` to `CallProviderOptions` for real cancellation | **PROPOSED: concurrency 2, `MAX_FANOUT_CHILDREN = 8` (meetings) / 3 (reviewers), `MAX_MODEL_CALLS_PER_CHILD = 1`, and mechanism (a) with `CHILD_TIMEOUT_MS = 45_000` rather than a value below 30 s.** Rationale: with no caller-side abort, a bound *below* 30 s only stops the parent from waiting while the child keeps spending — it bounds latency but not cost, and it makes `child_timeout` the normal outcome for slow providers. Setting the bound above the provider's own 30 s means a timeout is first observed by the transport (honest `timeout` status in `ai_calls`), and the dispatcher's bound is a backstop for a hung child rather than the primary mechanism. Concurrency 2 keeps at most two provider calls in flight per request; serial (1) is the documented fallback if rate limits dominate. Env knobs are **rejected** (P-19 + D5: keep the flag surface to the two approved names). Budget hook ships as a no-op interface; 3E replaces it. |
 | **D-B4** | Partial vs total child failure | (a) any child failure fails the whole surface request; (b) compose from surviving validated findings with explicit provenance, legacy local artifact only when **zero** children succeeded; (c) fail closed to the local artifact whenever any child fails | **PROPOSED (b).** (a) makes a meeting hostage to one bot's missing key; (c) throws away good reviews and makes multi-agent review useless in practice. (b) keeps the honesty rule — no fabricated line, no raw text, explicit "missing reviewer" provenance — while admission failures stay strictly all-or-nothing (that is the no-partial-**dispatch** criterion, which is about unverified children, not about verified children who errored afterwards). |
 | **D-B5** | `source` / `sourceLabel` for fan-out output | (a) `source:"model"` + fixed composite label ("Sub-agent fan-out"); (b) `source:"model"` + the single child model label when all children share one; (c) new `source` enum value | **PROPOSED (a).** `meetings.source` is `text` documented as `model | local` and `GeneratedPhaseArtifact.source` is a two-value union; (c) is schema/type churn for no governance gain, (b) claims a single author for a multi-child artifact. Per-child model provenance belongs in `ai_calls` and the advisory provenance list, not in `sourceLabel`. `"local"` is retained whenever no validated child finding exists. |
-| **D-B6** | **Meeting dispatch scope (P-11) — blocks WP-B2** | (a) require the caller to pick a project for the meeting (UI/API change); (b) derive the caller's unique active project, refuse when 0 or >1; (c) a non-project "workspace delegation scope" (new membership concept); (d) defer WP-B2 entirely: ship WP-B1 + WP-B3 + WP-B5 now, meetings later under their own amendment | **PROPOSED (d) as the default, with (b) as the cheap follow-up if the owner wants meetings in 3B at all.** (b) is tempting but fails exactly when it matters: the owner-CEO who leads several projects has no unique scope, and a meeting is inherently workspace-wide, so the derived project would be an accident rather than an authorization. (c) invents a membership relation the substrate does not have and needs its own threat model. (a) changes the meeting UX contract beyond "fan-out". Choosing (d) keeps 3B shippable and reversible, and makes the meeting-scope problem a design question rather than an implementation shortcut. |
+| **D-B6** | **Meeting dispatch scope (P-11)** — **DECIDED 2026-12-02: (e) unique-common-active-project derivation**, see §10.4 | (a) require the caller to pick a project for the meeting (UI/API change); (b) derive the caller's unique active project, refuse when 0 or >1; (c) a non-project "workspace delegation scope" (new membership concept); (d) defer WP-B2 entirely: ship WP-B1 + WP-B3 + WP-B5 now, meetings later under their own amendment | **PROPOSED (d) as the default, with (b) as the cheap follow-up if the owner wants meetings in 3B at all.** (b) is tempting but fails exactly when it matters: the owner-CEO who leads several projects has no unique scope, and a meeting is inherently workspace-wide, so the derived project would be an accident rather than an authorization. (c) invents a membership relation the substrate does not have and needs its own threat model. (a) changes the meeting UX contract beyond "fan-out". Choosing (d) keeps 3B shippable and reversible, and makes the meeting-scope problem a design question rather than an implementation shortcut. |
 | **D-B7** | Reviewer resolution + fan-in scope for phase artifacts | Resolution: (a) role names; (b) assigned skill slugs (`product-delivery-swarm.sql:78-123`) with name fallback; (c) rank/department; (d) explicit per-project reviewer config. Scope: review-only vs review+report | **PROPOSED: (b) with (a) as fallback, membership-gated and fail-closed; review-only fan-in.** Skill slugs are the stable identifiers; names are display strings; (c) is too broad; (d) is a new governed config surface. Review-only halves child calls (3 instead of 6) and limits the behaviour change to the artifact that is inherently multi-reviewer; the report keeps the legacy single-author path, so `source` semantics there are untouched. |
 | **D-B8** | Baseline/snapshot strategy (P-10, P-15, P-14) | (a) pure-function snapshots only (`localDiscussion`, `localPhaseArtifacts`); (b) end-to-end `conveneMeeting` + `generatePhaseArtifacts` with fixture DB, stubbed `next/cache`, frozen clock/ids, stubbed transport; (c) both, baseline captured before edits | **PROPOSED (c), (b) built on the existing loader hook.** Pure snapshots prove the local builders did not move; only (b) proves the **flag-off legacy branch** is byte-identical, which is the acceptance criterion. Both must run with no provider key so a live call is impossible, and the actorId assertion must drain a tick first (P-14). Cost: WP-B0 is a real work package, not a footnote. |
 | **D-B9** | P-4 / 3C boundary (`agent-swarm.ts`) | (a) no change in 3B, 3C decides the 3 s proxy; (b) thin adapter added now; (c) route meeting fan-out through the swarm | **PROPOSED (a), as the phase plan already states.** (b) ships dead code that pre-empts 3C's design; (c) hands child identity to an external runtime that cannot enforce `project_members`, which is the exact control 3B exists to establish. Evidence is an empty diff plus the unmodified `tests/agent-swarm.test.mjs`. |
 | **D-B10** | `ai_calls` correlation (P-17) | (a) nothing in 3B; (b) add nullable delegation/run columns now | **PROPOSED (a).** WP-E1 already owns those columns; adding them in 3B would pre-empt the 3E migration sequence (3A→3C→3D→3E) and give 3B a schema change it does not need. 3B proves `actorId = child` per row and states the correlation limit in its evidence. |
-| **D-B11** | Disposition of the competing plan, PR #26 (P-9) | (a) close PR #26 and continue with this document; (b) close this PR and let #26 proceed, with its four corrections applied as an amend commit on its branch; (c) merge both (rejected — two authorities) | **PROPOSED (a)**, with the corrections in §1.6 available to (b) if the owner prefers that branch. Whichever is chosen, exactly one plan must remain authoritative and #20's annotation must point at it; the superseded document keeps `Status: superseded by …` per `docs/document-versioning.md` §3.2. This session does not close, merge, or push to PR #26. |
+| **D-B11** | Disposition of the competing plan, PR #26 (P-9) | (a) close PR #26 and continue with this document; (b) close this PR and let #26 proceed; (c) merge both (rejected — two authorities) | **DECIDED 2026-12-02: (a).** The owner directed the disposition and PR #26 was **closed with an explanatory comment, not merged** (`7351175462`); its branch and commit remain in history as audit trail. This document is the single authority for CR-3B, and issue #20 points at it. |
 
 ---
 
@@ -665,3 +668,45 @@ owns the only abort signal; `next/cache` + `Date.now()` in the meeting path; non
 telemetry; `generatePhaseArtifacts` is db-free) and one governance gap (two competing plans) are
 recorded in §1.6 as P-9/P-13/P-14/P-15/P-16. This branch does not modify that branch; disposition
 is D-B11.
+
+
+### 10.4 D-B6 decision record — meeting fan-out scope (2026-12-02)
+
+The owner directed that D-B6 be decided so WP-B2 could ship. Decision:
+
+> A meeting may fan out when, and only when, **every attendee — the caller included — is an
+> active member of exactly one common active project.** That project's `project_members` rows are
+> what the dispatcher re-verifies. Zero common projects, or more than one, means no scope: the
+> meeting keeps the deterministic `localDiscussion` transcript, exactly as the legacy no-key path
+> does.
+
+This is option (e), which the plan did not enumerate. It was added because the two shortlisted
+options each failed on their own terms:
+
+- **(b) unique active project of the caller** is not a membership check at all. It resolves on
+  what the caller happens to own, then authorises children against a project the meeting may
+  have nothing to do with — and it silently succeeds for the common single-project tenant while
+  being wrong for everyone else. It also cannot verify that the *guests* belong to the project.
+- **(a) require a project selection** changes the meeting UX and API contract, which the plan's
+  §1.5 non-goals exclude, and it makes a human responsible for an authorization decision the
+  server can derive.
+- **(c) a non-project delegation scope** invents a membership relation with no threat model.
+- **(e)** keeps the control that matters (every child is DB-verified against a project both
+  parties belong to), needs no schema, UI or API change, and **fails closed to identical legacy
+  behaviour** whenever the scope is not unique. The cost is honest and documented: in a tenant
+  where the attendees share several projects, meetings simply do not fan out.
+
+Consequences recorded in the evidence file: `SDLC_FANOUT_MEETINGS_ENABLED` now exists (exact
+`=== "true"`, default off, documented in `.env.example`); `conveneMeeting` derives the scope and
+fans out only when a key is configured; and the `next/cache` import problem (P-15) is solved in
+tests by a stub module rather than by changing production code.
+
+### 10.5 D-B11 decision record — disposition of PR #26 (2026-12-02)
+
+PR #26 was **closed, not merged**, with a comment explaining the supersession and the four
+technical corrections plus the governance gap that led to the reissue (`7351175462`). Its commit
+`bb8ed00` stays in the repository history; nothing from it was rewritten or deleted, so the audit
+trail of what was planned, when, is intact. `20261202T133955Z-…` keeps its recorded status in
+this document's `Supersedes` block; the file itself lives only on the closed branch, so no
+`Status:` line can be edited on `main` without re-adding the file — noted rather than papered
+over. Issue #20 now references this plan as the only CR-3B authority.

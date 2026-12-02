@@ -436,6 +436,7 @@ nothing here can approve, complete or advance a phase, accept risk, merge or rel
 | --- | --- | --- |
 | `SDLC_DELEGATION_ENABLED` | `false` | Master gate. Off ⇒ every dispatch refuses with a typed `disabled` and issues **zero** database reads. |
 | `SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED` | `false` | Lets `generatePhaseArtifacts` compose the phase **review** from bounded child findings. Does nothing unless the master gate is also exactly `true`. |
+| `SDLC_FANOUT_MEETINGS_ENABLED` | `false` | Lets a meeting fan out so each invited bot answers once under its own identity. Also requires the master gate. A meeting only fans out when every attendee belongs to exactly one common active project; otherwise the deterministic transcript is kept. |
 
 What a fan-out does, in order: check the master gate; validate the batch; refuse a nested
 dispatch; apply the rank-direction policy; then verify **every** child against `agents ⋈
@@ -459,9 +460,15 @@ Reviewers come from the active project's membership, resolved by skill slug with
 fallback; if a remit has no verified member the fan-in fails closed and names the gap rather
 than substituting the project lead.
 
+A meeting follows the same admission rules. Its scope is **derived, not chosen**: the one active
+project every attendee (caller included) belongs to. If the attendees share no such project, or
+share several, no scope is claimed and the meeting keeps the deterministic transcript — so in a
+workspace with more than one project in common, meetings simply do not fan out. That is
+deliberate: a guessed project would authorise a child against a project the meeting may not
+concern.
+
 Known limits, stated so nobody infers more: the fan-in covers the review artifact only (the
-report keeps the single-author path); durable/asynchronous work, cost accounting and phase-gate
-evaluation are **not** part of this; `SDLC_FANOUT_MEETINGS_ENABLED` does not exist yet because
-meetings carry no project scope, so meeting children cannot be DB-verified against
-`project_members`. See the [CR-3B plan](docs/change-requests/20261202T152130Z-cr-phase3-cr-3b-fanout-execution-plan.md)
+report keeps the single-author path); a meeting fan-out replaces the single-model transcript
+rather than adding to it; durable/asynchronous work, cost accounting and phase-gate
+evaluation are **not** part of this. See the [CR-3B plan](docs/change-requests/20261202T152130Z-cr-phase3-cr-3b-fanout-execution-plan.md)
 and [evidence](docs/change-requests/evidence/phase3-cr-3b.md).

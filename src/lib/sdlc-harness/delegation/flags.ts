@@ -15,6 +15,19 @@ export function delegationEnabled(): boolean {
 }
 
 /**
+ * Phase 3 CR-3B (issue #20), WP-B2: the per-surface fan-out gate for meetings.
+ *
+ * Decision **D-B6** (2026-12-02) unblocked this surface: a meeting fans out when, and only when,
+ * every attendee is an active member of exactly one common active project, so each child can be
+ * re-verified against `project_members`. With no unique common project the gate changes nothing —
+ * the deterministic `localDiscussion` transcript is kept. Same exact-literal convention as every
+ * other gate: only the string `true` enables it, and the master gate must also be `true`.
+ */
+export function fanoutMeetingsEnabled(): boolean {
+  return process.env.SDLC_FANOUT_MEETINGS_ENABLED === "true";
+}
+
+/**
  * Phase 3 CR-3B (issue #20): the per-surface fan-out gate for phase artifacts.
  *
  * Same literal convention as the master gate above and the `SDLC_VFS_*` gates: only the exact
@@ -22,10 +35,6 @@ export function delegationEnabled(): boolean {
  * checks `SDLC_DELEGATION_ENABLED` and returns a typed `disabled` refusal before any database
  * read, so a half-configured deployment fails closed and visibly (plan finding P-18).
  *
- * `SDLC_FANOUT_MEETINGS_ENABLED` is deliberately absent: WP-B2 is blocked on decision D-B6
- * (meetings have no project scope, so meeting children cannot be DB-verified against
- * `project_members`). Shipping a read with no implementation would advertise a gate that does
- * nothing, so the meetings gate lands with WP-B2 once the owner decides the scope.
  */
 export function fanoutPhaseArtifactsEnabled(): boolean {
   return process.env.SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED === "true";

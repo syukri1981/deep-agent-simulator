@@ -123,14 +123,19 @@ export const GUIDE_DIAGRAMS: GuideDiagram[] = [
   },
   {
     key: "delegation-fanout",
-    title: "How a delegated review is verified, bounded and kept advisory",
+    title: "How delegated work is verified, bounded and kept advisory",
     caption:
-      "CR-3B runs sub-agent reviews synchronously and only when both gates are exactly true. Every child is re-verified from the database before any child runs, so one unverified child refuses the whole batch. Only validated findings reach the artifact, and no model output can approve or complete a phase.",
+      "CR-3B runs sub-agent work synchronously and only when the gates are exactly true. Every child is re-verified from the database before any child runs, so one unverified child refuses the whole batch. A meeting fans out only when all attendees share one active project; a phase review only when its reviewers do. Only validated findings reach the artifact or transcript, and no model output can approve or complete a phase.",
     chart: `flowchart TD
   G{"SDLC_DELEGATION_ENABLED<br/>exactly true?"}
   G -->|no| OFF["Typed disabled refusal<br/>zero database reads<br/>legacy path unchanged"]
   G -->|yes| S{"SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED<br/>exactly true?"}
   S -->|no| LEG["Legacy single-author review + report"]
+  G -->|yes| MF{"Meeting: SDLC_FANOUT_MEETINGS_ENABLED<br/>and one common active project?"}
+  MF -->|no| MLEG["localDiscussion transcript<br/>legacy path, byte for byte"]
+  MF -->|yes| MC["One bounded inference per guest<br/>identity from the database<br/>transcript built only from findings"]
+  MC --> MW["Stored in meetings<br/>source: model, label: Sub-agent panel"]
+  MLEG --> MW
   S -->|yes| A["Admission: gate, shape,<br/>recursion guard, rank direction"]
   A --> M{"Every child in<br/>agents x project_members x active projects?"}
   M -->|one fails| REF["Whole batch refused<br/>no child runs, nothing written"]

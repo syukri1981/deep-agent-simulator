@@ -259,7 +259,15 @@ test("reviewer resolution is membership-gated and fails closed", () =>
     await withEnv({ SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED: "true" }, () => {
       assert.equal(fanoutPhaseArtifactsEnabled(), true);
     });
-    // The meetings gate is intentionally not implemented while WP-B2 is blocked (D-B6).
+    // D-B6 is decided: the meetings gate now exists and is independent of this one. Both are
+    // exact-literal, default off, and neither implies the other.
     const flags = await import("@/lib/sdlc-harness/delegation/flags");
-    assert.ok(!("fanoutMeetingsEnabled" in flags), "no dead gate ships before WP-B2 is decided");
+    assert.ok("fanoutMeetingsEnabled" in flags, "the meetings gate landed with WP-B2");
+    await withEnv(
+      { SDLC_FANOUT_MEETINGS_ENABLED: "true", SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED: undefined, SDLC_DELEGATION_ENABLED: "true" },
+      () => {
+        assert.equal(flags.fanoutMeetingsEnabled(), true);
+        assert.equal(flags.fanoutPhaseArtifactsEnabled(), false, "the surface gates are independent");
+      },
+    );
   }));
