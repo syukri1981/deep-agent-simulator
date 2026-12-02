@@ -4,9 +4,10 @@ import { compactContextForBudget, estimateTokens } from "../src/lib/tooling/deep
 import { reduceWorkingTodos, MAX_WORKING_TODOS } from "../src/lib/tooling/deepagent/todos.ts";
 import { listTools } from "../src/lib/tooling/registry.ts";
 
-test("Phase 1A: frozen 17-tool external manifest invariant is preserved", () => {
+test("Phase 1A: frozen external manifest invariant is preserved (21 tools since CR-2A)", () => {
   const tools = listTools();
-  assert.equal(tools.length, 17);
+  // Phase 2 CR-2A added files.read_range, files.glob, files.grep and files.edit (17 → 21).
+  assert.equal(tools.length, 21);
   assert.equal(tools.some((t) => t.name === "write_todos"), false);
 });
 
