@@ -19,6 +19,7 @@ class SandboxAuthTests(unittest.TestCase):
         headers.append((b"authorization", ("Sandbox-HMAC-SHA256 " + mac).encode()))
         for invalid_headers, invalid_body in ((headers + [(b"cookie", b"x=y")], body),
                                                (headers + [(b"X-Forwarded-Proto", b"https")], body),
+                                               (headers + [(b"Origin", b"https://example.test")], body),
                                                (headers + headers[:1], body), (headers, body + b" ")):
             with self.assertRaises(AuthenticationError):
                 auth.authenticate("POST", path, invalid_headers, invalid_body)
