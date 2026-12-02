@@ -1276,3 +1276,44 @@ export const agentScratchFiles = sqliteTable(
     index("agent_scratch_files_expires_at_idx").on(t.expiresAt),
   ],
 );
+
+/** Append-only scoped memory. Deletion is represented by a new tombstone version. */
+export const agentLongTermMemories = sqliteTable(
+  "agent_long_term_memories",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    scopeType: text("scope_type", { enum: ["agent", "project", "project_department"] }).notNull(),
+    scopeKey: text("scope_key").notNull(),
+    path: text("path").notNull(),
+    version: integer("version").notNull(),
+    content: text("content").notNull(),
+    contentSha256: text("content_sha256").notNull(),
+    byteLength: integer("byte_length").notNull(),
+    audience: text("audience").notNull(),
+    authorAgentId: integer("author_agent_id").notNull().references(() => agents.id),
+    sourceThreadId: text("source_thread_id").notNull(),
+    deleted: integer("deleted", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("agent_long_term_memories_version_idx").on(t.scopeType, t.scopeKey, t.path, t.version)],
+);
+
+export const sdlcArtifacts = sqliteTable(
+  "sdlc_artifacts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    projectId: integer("project_id").notNull().references(() => projects.id),
+    phase: text("phase").notNull(),
+    path: text("path").notNull(),
+    version: integer("version").notNull(),
+    content: text("content").notNull(),
+    contentSha256: text("content_sha256").notNull(),
+    byteLength: integer("byte_length").notNull(),
+    status: text("status", { enum: ["draft", "published"] }).notNull().default("draft"),
+    authorAgentId: integer("author_agent_id").notNull().references(() => agents.id),
+    sourceThreadId: text("source_thread_id").notNull(),
+    publishedReportId: integer("published_report_id").references(() => projectReports.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("sdlc_artifacts_version_idx").on(t.projectId, t.phase, t.path, t.version)],
+);
