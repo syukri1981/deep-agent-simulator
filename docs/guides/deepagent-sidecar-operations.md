@@ -131,3 +131,8 @@ The implementation PR records the commands and results for:
 - Compose topology, secret isolation, non-root/read-only runtime, and redacted logs **when
   Docker is available**. Docker was unavailable in the authoring sandbox; a real run must be
   attached before claiming these checks.
+### Separate sandbox work
+
+The sidecar remains a separate, non-executing service. See the
+[sandbox-worker status and verification guide](../../sandbox-worker/README.md)
+for the sandbox.v1 primitives and the evidence still required before deployment.

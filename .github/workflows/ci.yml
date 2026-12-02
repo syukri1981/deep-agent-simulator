@@ -40,6 +40,28 @@ jobs:
           npm run db:migrate
           npm run radof-tool -- health --json
 
+  sandbox-verify:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: sandbox-worker
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify sandbox contract and authentication primitives (not execution)
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s sandbox-worker/tests -v 2>&1 | tee "$RUNNER_TEMP/sandbox-verify.log"
+      - name: Upload sandbox primitive verification log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-verify-log
+          path: ${{ runner.temp }}/sandbox-verify.log
+
   sidecar-verify:
     runs-on: ubuntu-latest
     defaults:
