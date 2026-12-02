@@ -4,6 +4,7 @@ import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { agentScratchFiles as scratch, agents, contextDocuments } from "@/db/schema";
 import { visibleContexts } from "../contexts";
 import { RANKS, RANK_META, type Rank } from "../hierarchy";
+import { versionedOperation, type MemoryScope } from "./versioned";
 import { parseVirtualPath } from "./virtual-path";
 
 export interface VirtualFsPrincipal {
@@ -17,6 +18,7 @@ export interface VirtualFsPrincipal {
 
 type Operation = "ls" | "read" | "write" | "edit" | "glob" | "grep";
 const messages = {
+  quota_exceeded: "Virtual filesystem limit exceeded.",
   disabled: "Virtual filesystem is disabled.", denied: "Virtual filesystem access denied.",
   validation: "Invalid virtual filesystem input.", not_found: "File not found.",
   conflict: "File content changed or edit did not match exactly once.", quota: "Virtual filesystem limit exceeded.",
@@ -35,14 +37,15 @@ const bound = (key: string, fallback: number, min: number, max: number) => {
 const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-+|-+$/g, "") || "context";
 
 /** Internal only. The caller must supply a server-resolved durable thread and acting identity. */
-export function createCompositeBackend(principal: VirtualFsPrincipal, options: { toolRoot?: string } = {}) {
+export function createCompositeBackend(principal: VirtualFsPrincipal, options: { toolRoot?: string; memoryScope?: MemoryScope } = {}) {
   const flags = {
-    scratch: "SDLC_VFS_SCRATCH_ENABLED", contexts: "SDLC_VFS_CONTEXTS_ENABLED", toolspace: "SDLC_VFS_TOOLSPACE_READ_ENABLED",
+    scratch: "SDLC_VFS_SCRATCH_ENABLED", contexts: "SDLC_VFS_CONTEXTS_ENABLED", toolspace: "SDLC_VFS_TOOLSPACE_READ_ENABLED", memories: "SDLC_VFS_MEMORIES_ENABLED", artifacts: "SDLC_VFS_ARTIFACTS_ENABLED",
   } as const;
   const allowed = () => enabled("SDLC_VFS_ENABLED") && Object.values(flags).some(enabled);
   if (!allowed()) return fail("disabled");
   const identity = { agentId: principal.agentId, rank: principal.rank, threadId: principal.threadId };
   const toolRoot = options.toolRoot;
+  const memoryScope = options.memoryScope ? { ...options.memoryScope } : undefined;
 
   async function run(operation: Operation | "execute" | "delete", path: string, args: {
     content?: string; expectedHash?: string; oldText?: string; newText?: string; pattern?: string;
@@ -52,7 +55,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
     const parsed = parseVirtualPath(path);
     if (!parsed) return fail("validation");
     const { mount, relativePath } = parsed;
-    if (mount !== "scratch" && mount !== "contexts" && mount !== "toolspace") return fail("disabled");
+    if (mount === "skills") return fail("disabled");
     if (!enabled(flags[mount]) || (mount === "toolspace" && process.env.TOOL_FILES_ENABLED !== "1")) return fail("disabled");
     if (!Number.isSafeInteger(identity.agentId) || !RANKS.includes(identity.rank)
         || typeof identity.threadId !== "string" || !identity.threadId.trim() || identity.threadId.length > 255) return fail("denied");
@@ -79,11 +82,19 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
           principal: { agentId: identity.agentId, source: "system" }, requestId: "vfs", correlationId: "vfs", toolRoot,
         }));
       }
+      const versioned = mount === "memories" || mount === "artifacts"
+        ? await db.transaction((tx) => versionedOperation(tx, identity, mount, relativePath, operation, args, memoryScope), { behavior: mutation ? "immediate" : "deferred" })
+        : undefined;
+      if (versioned && "error" in versioned) return fail(versioned.error);
+      if (versioned && !("rows" in versioned)) {
+        if (mount === "memories") console.info(JSON.stringify({ event: "sdlc.vfs.memory_version", agentId: identity.agentId, operation, version: versioned.version }));
+        return success(versioned);
+      }
       if (operation === "delete" || (mount === "contexts" && mutation)) return fail("unsupported_operation");
       const now = Date.now();
       const scope = and(eq(scratch.threadId, identity.threadId), eq(scratch.principalId, identity.agentId));
       const live = and(scope, gt(scratch.expiresAt, now));
-      if (operation === "write" || operation === "edit") {
+      if (mount === "scratch" && (operation === "write" || operation === "edit")) {
         if (!relativePath) return fail("validation");
         const maxFile = bound("SDLC_VFS_MAX_FILE_BYTES", 65536, 4096, 262144);
         const ttl = bound("SDLC_VFS_SCRATCH_TTL_SECONDS", 259200, 3600, 2592000) * 1000;
@@ -113,7 +124,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
         }, { behavior: "immediate" });
       }
       const audience = RANKS.filter((rank) => RANK_META[rank].level >= RANK_META[identity.rank].level);
-      const rows = mount === "scratch"
+      const rows = versioned?.rows ?? (mount === "scratch"
         ? await db.select({ path: scratch.path, content: scratch.content }).from(scratch)
           .where(and(live, operation === "read" ? eq(scratch.path, relativePath) : undefined)).orderBy(asc(scratch.path)).limit(2049)
         : (await db.select().from(contextDocuments).where(and(inArray(contextDocuments.audience, audience),
@@ -121,7 +132,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
           .orderBy(asc(contextDocuments.id)).limit(257)).flatMap((row) => {
             const document = { ...row, audience: row.audience as Rank, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
             return visibleContexts([document], identity.rank).map((doc) => ({ path: `${slug(doc.title)}-${doc.id}.md`, content: doc.body }));
-          });
+          }));
       if (operation === "read") {
         const row = rows.find((entry) => entry.path === relativePath);
         if (!row) return fail("not_found");
@@ -130,13 +141,13 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
         return success({ content, contentHash: hash(row.content), truncated: lines.length > maxLines });
       }
       const under = rows.filter((row) => !relativePath || row.path.startsWith(`${relativePath}/`));
-      if (operation === "ls") return success({ paths: under.slice(0, 100).map((row) => row.path), truncated: under.length > 100 || rows.length >= 257 });
+      if (operation === "ls") return success({ paths: under.slice(0, 100).map((row) => row.path), truncated: under.length > 100 || (versioned?.truncated ?? (rows.length >= 257)) });
       if (typeof args.pattern !== "string" || !args.pattern.length || args.pattern.length > 200) return fail("validation");
       if (operation === "glob") {
         // Match a bounded pattern using dynamic programming, not user-supplied regex.
         const pattern = args.pattern;
         const matched = under.filter(({ path: name }) => globMatch(pattern, name));
-        return success({ paths: matched.slice(0, 100).map((row) => row.path), truncated: matched.length > 100 || rows.length >= 257 });
+        return success({ paths: matched.slice(0, 100).map((row) => row.path), truncated: matched.length > 100 || (versioned?.truncated ?? (rows.length >= 257)) });
       }
       const matches = [];
       for (const row of under) {
@@ -147,7 +158,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
           matches.push({ path: row.path, line: i + 1, text: lines[i].slice(0, 200) });
         }
       }
-      return success({ matches, truncated: rows.length >= 257 });
+      return success({ matches, truncated: (versioned?.truncated ?? (rows.length >= 257)) });
     } catch (error) {
       const code = error instanceof Error && error.name === "ToolExecutionError" && "category" in error ? error.category : undefined;
       if (code === "not_found" || code === "denied" || code === "validation") return fail(code);

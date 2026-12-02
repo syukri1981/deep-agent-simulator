@@ -1309,6 +1309,7 @@ export const sdlcArtifacts = sqliteTable(
     content: text("content").notNull(),
     contentSha256: text("content_sha256").notNull(),
     byteLength: integer("byte_length").notNull(),
+    audience: text("audience"),
     status: text("status", { enum: ["draft", "published"] }).notNull().default("draft"),
     authorAgentId: integer("author_agent_id").notNull().references(() => agents.id),
     sourceThreadId: text("source_thread_id").notNull(),
