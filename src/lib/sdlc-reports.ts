@@ -20,6 +20,11 @@ import {
 } from "./sdlc";
 import type { ProjectDTO, ReportKind, Workspace } from "./types";
 import { PROJECT_KIND_LABEL, priorityLevelLabel } from "./project-policy";
+import { fanoutPhaseArtifactsEnabled } from "./sdlc-harness/delegation/flags";
+import { dispatchDelegation, type DelegationChildOutcome } from "./sdlc-harness/delegation/dispatch";
+import { applyFanoutReview } from "./sdlc-harness/delegation/reports";
+import { resolvePhaseReviewers } from "./sdlc-harness/delegation/reports-reviewers";
+import type { Rank } from "./hierarchy";
 
 export interface GeneratedPhaseArtifact {
   kind: ReportKind;
@@ -184,5 +189,58 @@ export async function generatePhaseArtifacts(params: {
     (lead?.modelId ? workspace.models.find((entry) => entry.id === lead.modelId) ?? null : null);
   const review = await writeArtifact({ kind: "review", project, workspace, phase, authorId, model });
   const report = await writeArtifact({ kind: "report", project, workspace, phase, authorId, model });
-  return { review, report };
+  const legacy = { review, report };
+  // CR-3B: the fan-in is an alternate implementation of the review only, and only when the
+  // surface gate is exactly "true". Everything above this line is the untouched legacy path, so
+  // a flag-off call returns the same bytes it always did. The fan-in never persists anything:
+  // the staff action that calls this function owns the only write.
+  if (!fanoutPhaseArtifactsEnabled()) return legacy;
+  return applyFanoutReview(legacy, {
+    phaseLabel: phaseMeta(phase).name,
+    children: await runPhaseReviewFanin({ project, phase, authorId, authorRank: author?.rank ?? null }),
+  });
+}
+
+/**
+ * Runs the three reviewer children and returns their bounded outcomes. Any admission refusal
+ * (not a member, retired, unknown rank, recursion, rank direction) yields an empty list, which
+ * makes the composed review `null` and keeps the legacy artifact: a fan-in that cannot verify
+ * its reviewers must not fake one.
+ */
+async function runPhaseReviewFanin(params: {
+  project: ProjectDTO;
+  phase: SdlcPhaseKey;
+  authorId: number | null;
+  authorRank: Rank | null;
+}): Promise<DelegationChildOutcome[]> {
+  const { project, phase, authorId, authorRank } = params;
+  const reviewers = await resolvePhaseReviewers({ projectId: project.id });
+  if (!reviewers.ok) return [];
+  const meta = phaseMeta(phase);
+  const result = await dispatchDelegation({
+    projectId: project.id,
+    children: reviewers.reviewers.map((reviewer) => ({
+      agentId: reviewer.agentId,
+      // One bounded, role-scoped brief: the phase, its deliverable and this reviewer's remit.
+      // The legacy single-author prompt is deliberately not reused (plan WP-B3).
+      brief: [
+        `You are the ${reviewer.role} reviewer for phase ${meta.position} of 7 (${meta.name}) of project ${project.name} (${project.code}).`,
+        `Phase goal: ${meta.goal}`,
+        `Deliverable under review: ${meta.deliverable}.`,
+        `Review focus: ${meta.reviewFocus}`,
+        `Your remit: ${reviewer.remit}`,
+        "Report only what the evidence shows, and say so when evidence is missing.",
+      ].join("\n"),
+    })),
+    depth: 0,
+    workflow: "sdlc_report",
+    parentRank: authorRank,
+    // D-B2 recommendation: a reviewer must not be junior to the author. The ladder is 1 (CEO)
+    // .. 8 (staff), so a higher level is more junior.
+    rankPolicy: ({ childLevel, parentLevel }) =>
+      parentLevel !== null && childLevel > parentLevel ? "reviewer is junior to the author" : null,
+  });
+  if (!result.ok) return [];
+  void authorId;
+  return result.children;
 }
