@@ -114,6 +114,21 @@ jobs:
         run: python -c "import importlib.metadata as m; import deepagents, langgraph, langchain, langchain_core, fastapi, uvicorn, pydantic; assert deepagents.__version__ == '0.7.44'; assert m.version('langgraph') == '1.2.25'; assert langchain.__version__ == '1.5.2'; assert langchain_core.__version__ == '1.8.5'; assert fastapi.__version__ == '0.165.0'; assert pydantic.__version__ == '2.14.4'"
       - name: Lockfile reproducibility
         run: |
+          # Rebuild each lock from the committed one, not scratch.
+          #
+          # pip-compile treats an --output-file that already exists as a constraint
+          # file: it keeps existing pins and only re-resolves packages that are new or
+          # no longer satisfiable. Compiling to a fresh temp path therefore discarded
+          # every pin and re-resolved the whole tree against the live index, so any
+          # unrelated upstream patch release failed this check on an untouched commit
+          # (langsmith 0.16.4 -> 0.16.5 did exactly that on 2026-12-02). Working on a
+          # copy of the committed lock keeps the check meaningful -- a stale lock, a
+          # dependency added to pyproject.toml, or a tampered hash still produces a
+          # non-empty diff -- while making the result depend on this repo's inputs
+          # rather than on the index moving under it. Upgrades become deliberate
+          # diffs instead of surprise CI failures.
+          cp requirements.lock "$RUNNER_TEMP/requirements.lock"
+          cp requirements-dev.lock "$RUNNER_TEMP/requirements-dev.lock"
           python -m piptools compile --no-header --output-file="$RUNNER_TEMP/requirements.lock" pyproject.toml
           python -m piptools compile --no-header --allow-unsafe --extra=dev --output-file="$RUNNER_TEMP/requirements-dev.lock" pyproject.toml
           diff -u requirements.lock "$RUNNER_TEMP/requirements.lock"
