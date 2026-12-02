@@ -3,10 +3,20 @@ import os
 import hashlib
 import hmac
 import socket
+import tempfile
 import urllib.request
 from auth import SandboxAuthenticator, load_keyring, _sign
 import time
 
+assert os.geteuid() == 65532, "worker must run non-root"
+try:
+    with open("/app/.topology-write-probe", "w", encoding="ascii") as probe:
+        probe.write("must fail")
+    raise AssertionError("worker root filesystem unexpectedly writable")
+except OSError:
+    pass
+with tempfile.TemporaryDirectory(prefix="topology-", dir="/tmp"):
+    pass
 for key in ("DATABASE_URL", "DATABASE_AUTH_TOKEN", "MCP_AUTH_SECRET", "TELEGRAM_BOT_TOKEN", "OPENAI_API_KEY"):
     assert not os.environ.get(key), f"unexpected credential variable: {key}"
 try:
