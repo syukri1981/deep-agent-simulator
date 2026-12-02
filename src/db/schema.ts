@@ -1256,3 +1256,23 @@ export const deepagentOffloads = sqliteTable(
     index("deepagent_offloads_session_idx").on(t.sessionId, t.createdAt),
   ],
 );
+
+export const agentScratchFiles = sqliteTable(
+  "agent_scratch_files",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    threadId: text("thread_id").notNull(),
+    principalId: integer("principal_id").notNull().references(() => agents.id),
+    path: text("path").notNull(),
+    content: text("content").notNull(),
+    contentSha256: text("content_sha256").notNull(),
+    byteLength: integer("byte_length").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("agent_scratch_files_scope_path_idx").on(t.threadId, t.principalId, t.path),
+    index("agent_scratch_files_expires_at_idx").on(t.expiresAt),
+  ],
+);
