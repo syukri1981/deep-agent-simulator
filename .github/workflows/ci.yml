@@ -166,11 +166,12 @@ jobs:
           cid=$(docker compose --profile sidecar ps -q deepagent-sidecar)
           test "$(docker inspect -f '{{.Config.User}}' "$cid")" = "10001:10001"
           test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = "true"
-          test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "null" \
-            || test "$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")" = "{}"
+          port_bindings=$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$cid")
+          test "$port_bindings" = "null" || test "$port_bindings" = "{}"
           test "$(docker inspect -f '{{json .Mounts}}' "$cid")" = "[]"
           test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$cid")" = "false"
-          test "$(docker inspect -f '{{.HostConfig.CapAdd}}' "$cid")" = "<nil>"
+          cap_add=$(docker inspect -f '{{json .HostConfig.CapAdd}}' "$cid")
+          test "$cap_add" = "null" || test "$cap_add" = "[]"
           network=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$cid")
           echo "$network" | grep -q 'sidecar-internal'
           env_dump=$(docker exec "$cid" env)
