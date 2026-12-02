@@ -8,7 +8,9 @@ The owner instructed “Approved. This is for POC only, so I will go with any re
 
 ## Current scope and limitations
 
-Only an initial additive schema, generated migration and scratch schema test are present. WP-C1 is **not fully verified**: old-code/new-schema and new-code/old-schema compatibility and backup restoration have not been tested. The schema is preliminary until the runner and parent-resumption design are implemented and reviewed; no migration has been applied to an operational database. WP-C2–C5 are incomplete: there is no async flag, admission, claim, runner, sweeper, pause, resume, parent receipt, failure telemetry, QA harness or production integration. No task can be launched or reconciled by this change. Do not infer restart safety or use this as exit evidence.
+The additive schema, default-off exact-literal gate, and preliminary server-only controls now exist. There is **no production admission caller, executor, scheduler or parent-resumption adapter**. Internal claims revalidate stored parent/child project membership and rank; pause fences in-flight claims. The control sentinel defaults closed and uses transactional task/event CAS. Disabled-gate maintenance sweeps are a trusted internal seam, not an authorized operator endpoint. Expired unknown-outcome claims dead-letter rather than execute again. Pending parent resumption is only a ledger marker, not delivery or an exactly-once parent effect.
+
+WP-C1 is **not fully verified**: old-code/new-schema and new-code/old-schema compatibility and backup restoration have not been tested. WP-C2 lacks the private server-resolved admission/idempotency implementation and its concurrency tests. WP-C3 lacks the safe retry/reclaim path and idempotent parent delivery; §8.3 remains incomplete. WP-C4 lacks comprehensive statement-spy and redaction canary coverage. WP-C5 lacks the complete evidence pack and PR-head CI. No migration was applied to an operational database; do not use this as 3C exit evidence.
 
 ## Commands run locally (Node v22.22.3)
 
@@ -23,14 +25,20 @@ Only an initial additive schema, generated migration and scratch schema test are
 
 These are local results, not clean-checkout CI or Node 20 evidence. No CI run, staging, canary, release, deployment or production enablement was performed.
 
+## Continued work — local results (Node v22.22.3)
+
+- `node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-async-controls.test.mjs`: 8/8 including subtests passed. Tests cover exact flags, membership refusal, pause/fencing, late completion rejection, cancellation, deadline cleanup intent and transactional rollback on an event insertion failure. SQL logging observes both task updates and event inserts; it is not yet a comprehensive statement-spy proof.
+- `node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-async-restart.test.mjs`: 1/1 passed. A separate process committed a claim and was killed with SIGKILL; the lease was then forced expired in the test. The unknown outcome dead-lettered; **safe reclaim/attempt+1 is not proved**. A subsequent independent-process race gave one claim winner and one no-op with one claim event.
+- `npx tsc --noEmit`, `npx eslint .`, `npm test` (296/296), `npm run qa:delegation` (14/14), and `npm run build`: passed locally before adding the independent-process race subcase; the revised restart test was then rerun and passed. Build reported dynamic-filesystem tracing warnings. These are not CI results.
+
 ## §8.3 reconciliation matrix
 
-| Case | Result |
+| Case | Current evidence / gap |
 | --- | --- |
-| Restart reclaim / real SIGKILL | Not implemented or run. |
-| Two-runner CAS | Not implemented or run. |
-| Late terminal completion | Not implemented or run. |
-| Parent resume once | Not implemented or run. |
-| Breaker pause | Not implemented or run. |
+| Restart reclaim | Real SIGKILL with simulated expiry proves unsafe-outcome dead-letter fencing only. Safe reclaim and attempt+1 remain unimplemented. |
+| Two-runner CAS | Two independent processes raced one scratch-DB task; one claim winner, one no-op and one claim event (`sdlc-async-restart.test.mjs`). |
+| Late terminal completion | Cancellation and pause fencing reject late completion in `sdlc-async-controls.test.mjs`; timeout-specific late completion still to test. |
+| Parent resume once | Pending marker only; parent intent delivery/receipt and once-only effect not implemented. |
+| Breaker pause | Test exercises pause, refusal, fencing, unsafe resume and foreground fixture; no 3E integration. |
 
-Remaining exit evidence includes all five rows, concurrency/idempotency, cancellation/timeout/cleanup, atomic state/event statement-spy and redaction tests, backwards compatibility, complete documentation and clean-checkout Node 20/22 CI. Previous 3B evidence remains frozen.
+Remaining exit evidence includes all five complete rows, admission/idempotency concurrency, timeout-specific late completion, full statement-spy/redaction coverage, backwards compatibility, clean-checkout Node 20/22 CI and final documentation. No staging, canary, production enablement or CI result is claimed. Previous 3B evidence remains frozen.

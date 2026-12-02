@@ -472,3 +472,15 @@ report keeps the single-author path); a meeting fan-out replaces the single-mode
 rather than adding to it; durable/asynchronous work, cost accounting and phase-gate
 evaluation are **not** part of this. See the [CR-3B plan](docs/change-requests/20261202T152130Z-cr-phase3-cr-3b-fanout-execution-plan.md)
 and [evidence](docs/change-requests/evidence/phase3-cr-3b.md).
+
+### Phase 3C async ledger (incomplete POC)
+
+The preliminary async ledger has no production admission caller, executor, scheduler or parent
+resumption adapter. `SDLC_ASYNC_TASKS_ENABLED` and `SDLC_DELEGATION_ENABLED` must both be the
+exact string `true` for the internal control functions; both are off by default. The control
+row starts fail-closed until explicitly resumed. Cancellation and deadline sweeps fence claims
+but cannot prove that an external effect stopped. Expired claims with unknown outcomes are
+sent to dead letter rather than retried. Deadline maintenance is a separate trusted server-only
+seam callable with the gates off; no route or operator interface invokes it. Consequently there
+is no automatic drain or deadline-liveness guarantee. This is not production enablement; see
+`docs/change-requests/evidence/phase3-cr-3c.md` for the current limitations and verification.
