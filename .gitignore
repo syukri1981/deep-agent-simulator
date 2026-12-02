@@ -6,3 +6,10 @@ dist/
 *.db-*
 *.tsbuildinfo
 next-env.d.ts
+# Python sidecar (local virtualenv, caches, bytecode)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+sidecar/.coverage
