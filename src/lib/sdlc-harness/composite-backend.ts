@@ -1,10 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
-import { agentScratchFiles as scratch, agents, contextDocuments } from "@/db/schema";
+import { agentScratchFiles as scratch, agents, agentSkills, contextDocuments, skills } from "@/db/schema";
 import { visibleContexts } from "../contexts";
 import { RANKS, RANK_META, type Rank } from "../hierarchy";
 import { versionedOperation, type MemoryScope } from "./versioned";
+import { isSkillSlug } from "../skills";
 import { parseVirtualPath } from "./virtual-path";
 
 export interface VirtualFsPrincipal {
@@ -39,7 +40,7 @@ const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").
 /** Internal only. The caller must supply a server-resolved durable thread and acting identity. */
 export function createCompositeBackend(principal: VirtualFsPrincipal, options: { toolRoot?: string; memoryScope?: MemoryScope } = {}) {
   const flags = {
-    scratch: "SDLC_VFS_SCRATCH_ENABLED", contexts: "SDLC_VFS_CONTEXTS_ENABLED", toolspace: "SDLC_VFS_TOOLSPACE_READ_ENABLED", memories: "SDLC_VFS_MEMORIES_ENABLED", artifacts: "SDLC_VFS_ARTIFACTS_ENABLED",
+    scratch: "SDLC_VFS_SCRATCH_ENABLED", contexts: "SDLC_VFS_CONTEXTS_ENABLED", toolspace: "SDLC_VFS_TOOLSPACE_READ_ENABLED", skills: "SDLC_VFS_SKILLS_ENABLED", memories: "SDLC_VFS_MEMORIES_ENABLED", artifacts: "SDLC_VFS_ARTIFACTS_ENABLED",
   } as const;
   const allowed = () => enabled("SDLC_VFS_ENABLED") && Object.values(flags).some(enabled);
   if (!allowed()) return fail("disabled");
@@ -55,8 +56,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
     const parsed = parseVirtualPath(path);
     if (!parsed) return fail("validation");
     const { mount, relativePath } = parsed;
-    if (mount === "skills") return fail("disabled");
-    if (!enabled(flags[mount]) || (mount === "toolspace" && process.env.TOOL_FILES_ENABLED !== "1")) return fail("disabled");
+    if ((mount === "skills" && !enabled("SDLC_SKILLS_DISCLOSURE_ENABLED")) || !enabled(flags[mount]) || (mount === "toolspace" && process.env.TOOL_FILES_ENABLED !== "1")) return fail("disabled");
     if (!Number.isSafeInteger(identity.agentId) || !RANKS.includes(identity.rank)
         || typeof identity.threadId !== "string" || !identity.threadId.trim() || identity.threadId.length > 255) return fail("denied");
     try {
@@ -90,7 +90,7 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
         if (mount === "memories") console.info(JSON.stringify({ event: "sdlc.vfs.memory_version", agentId: identity.agentId, operation, version: versioned.version }));
         return success(versioned);
       }
-      if (operation === "delete" || (mount === "contexts" && mutation)) return fail("unsupported_operation");
+      if (operation === "delete" || ((mount === "contexts" || mount === "skills") && mutation)) return fail("unsupported_operation");
       const now = Date.now();
       const scope = and(eq(scratch.threadId, identity.threadId), eq(scratch.principalId, identity.agentId));
       const live = and(scope, gt(scratch.expiresAt, now));
@@ -124,7 +124,15 @@ export function createCompositeBackend(principal: VirtualFsPrincipal, options: {
         }, { behavior: "immediate" });
       }
       const audience = RANKS.filter((rank) => RANK_META[rank].level >= RANK_META[identity.rank].level);
-      const rows = versioned?.rows ?? (mount === "scratch"
+      const rows = versioned?.rows ?? (mount === "skills"
+        ? (await db.select({ slug: skills.slug, body: skills.playbookMarkdown }).from(agentSkills)
+          .innerJoin(skills, eq(agentSkills.skillId, skills.id))
+          .where(and(eq(agentSkills.agentId, identity.agentId), inArray(skills.playbookAudience, audience),
+            sql`length(trim(${skills.playbookMarkdown})) > 0`, sql`length(${skills.playbookMarkdown}) <= 32000`,
+            operation === "read" ? eq(skills.slug, relativePath.split("/")[0]) : undefined))
+          .orderBy(asc(skills.slug)).limit(257))
+          .flatMap(({ slug, body }) => slug && body && isSkillSlug(slug) ? [{ path: `${slug}/SKILL.md`, content: body }] : [])
+        : mount === "scratch"
         ? await db.select({ path: scratch.path, content: scratch.content }).from(scratch)
           .where(and(live, operation === "read" ? eq(scratch.path, relativePath) : undefined)).orderBy(asc(scratch.path)).limit(2049)
         : (await db.select().from(contextDocuments).where(and(inArray(contextDocuments.audience, audience),

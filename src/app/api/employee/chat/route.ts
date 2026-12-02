@@ -1,3 +1,4 @@
+import { loadSkillPlaybookPointers } from "@/lib/sdlc-harness/skill-pointers";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
@@ -207,7 +208,7 @@ export async function POST(req: Request) {
     let notice: string | null = null;
 
     const model = ws.models.find((m) => m.id === agent.modelId) ?? null;
-    const prompt = buildSystemPrompt(agent, ws, undefined, message, memory, masterPrompt, contextBlock, "", directive, null) + tasksBlock;
+    const prompt = buildSystemPrompt(agent, ws, undefined, message, memory, masterPrompt, contextBlock, "", directive, null, await loadSkillPlaybookPointers(agent.id, agent.rank)) + tasksBlock;
     const promptComponents = {
       systemChars: prompt.length,
       contextChars: contextBlock.length,
