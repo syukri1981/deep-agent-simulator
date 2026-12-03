@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq, gt, isNull, lte, or } from "drizzle-orm";
 import { agentAsyncTasks, agentCostPostings, aiCalls, modelPricing } from "@/db/schema";
 import type { db as defaultDb } from "@/db";
-import { modelCostEnabled } from "./flags";
+import { costBudgetsEnabled, modelCostEnabled } from "./flags";
+import { enforceProjectBudget } from "./budget";
 import { findApplicablePricing } from "./pricing";
 import { estimateCost } from "./estimate";
 import { emitCostAuditEvent } from "./audit";
@@ -132,6 +133,11 @@ export async function postCostForCall(db: DbLike, input: PostCostInput): Promise
     currency: estimate.currency,
     project_id: projectId,
   });
+  // WP-E4: evaluate the project budget only after the posting landed, only when a
+  // project is resolved, and only when the budgets gate is on (D-E6 subordinate).
+  if (projectId !== null && costBudgetsEnabled()) {
+    await enforceProjectBudget(db, projectId);
+  }
   return { ok: true, action: "posted", postingKey, amountMinor: estimate.amountMinor, projectId };
 }
 
