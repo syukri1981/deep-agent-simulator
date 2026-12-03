@@ -386,4 +386,28 @@ GUIDE_DIAGRAMS.push(
   H["Authenticated staff"] --> R["Publish reviewed artifact version"]
   A --> R`,
   },
+  {
+    key: "sdlc-cr-dogfood",
+    title: "CR-workflow dogfooding graph (default off)",
+    caption:
+      "When SDLC_CR_DOGFOOD_ENABLED=true, triage, plan drafting, and spawn-free verification evidence run under subordinate 3A child identities with an append-only status ledger. Implementation remains human/branch-based (P-2 boundary), and every governance decision (scope, Plan Approval, PR merge, release, risk acceptance) stays strictly human.",
+    chart: `flowchart TD
+  F{"SDLC_CR_DOGFOOD_ENABLED<br/>exactly true?"}
+  F -->|no| Z["Fail closed: disabled<br/>zero DB reads"]
+  F -->|yes| T["Stage 1: Read-only triage<br/>3A child + risk==='read'<br/>advisory draft only"]
+  T --> HG1["Human Gate: review & post triage"]
+  HG1 --> P["Stage 2: Plan draft<br/>UTC naming + Status: Draft<br/>queued files.create v1"]
+  P --> HG2["Human Gate: Plan Approval<br/>pinned to exact plan SHA-256"]
+  HG2 --> I["Stage 3: Human branch implementation<br/>(no autonomous code execution — P-2)"]
+  I --> V["Stage 4: Spawn-free verify.ts<br/>frozen 9-check §8 manifest<br/><=3 repairs -> escalated_human"]
+  V -->|fail <=3| I
+  V -->|fail >3| ESC["escalated_human"]
+  V -->|pass| HG3["Human Gate: Security review,<br/>PR merge, release & close"]
+  T -.-> L[("cr_workflow_events<br/>append-only ledger")]
+  P -.-> L
+  V -.-> L
+  HG1 -.-> L
+  HG2 -.-> L
+  HG3 -.-> L`,
+  },
 );

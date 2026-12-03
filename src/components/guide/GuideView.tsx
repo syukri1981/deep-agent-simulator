@@ -774,6 +774,14 @@ export default function GuideView({
             they cannot approve, complete, advance, or accept risk. Demo mode has no human authority. Flags off keep the legacy lifecycle.
           </p>
           <p>
+            <Key>CR-workflow dogfooding.</Key> With <code className="font-mono text-[12px]">SDLC_CR_DOGFOOD_ENABLED=true</code> (and{" "}
+            <code className="font-mono text-[12px]">SDLC_DELEGATION_ENABLED=true</code> for child stages), the repository&apos;s own change-request
+            stages — read-only triage drafting, governed UTC-stamped plan drafting, and spawn-free §8 verification evidence — run under
+            subordinate 3A identities and record transitions in the append-only <code className="font-mono text-[12px]">cr_workflow_events</code> ledger.
+            Code implementation stays human/branch-based (P-2 boundary), repair loops cap at three server-derived failures before escalating to a human,
+            and every governance decision (scope approval, Plan Approval, PR merge, release, risk acceptance, flag changes) remains strictly human.
+          </p>
+          <p>
             The dashboard&apos;s stand-up collects each member&apos;s update from their tasks and has the lead&apos;s model summarise it. Health
             is derived, never typed in: progress against the expected pace, blocked tasks and the deadline decide whether a project
             is on track, at risk or off track.
