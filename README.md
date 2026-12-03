@@ -441,6 +441,7 @@ nothing here can approve, complete or advance a phase, accept risk, merge or rel
 | `SDLC_RISK_ACCEPTANCE_ENABLED` | `false` | Allows bounded, staff-only risk acceptance for an exact project/phase/evidence/criterion/verdict. Effective only when `SDLC_PHASE_GATES_ENABLED` is also exactly `true`. |
 | `SDLC_MODEL_COST_ENABLED` | `false` | Master gate for observational model-cost postings (Phase 3E). Off ⇒ zero reads of `model_pricing`/`agent_cost_postings` and the telemetry write path is byte-identical. CR-3E never enables it. |
 | `SDLC_COST_BUDGETS_ENABLED` | `false` | Allows project-budget evaluation and the circuit breaker that opens the 3C async pause control. Effective only when `SDLC_MODEL_COST_ENABLED` is also exactly `true`. Foreground human work is never blocked. |
+| `SDLC_CR_DOGFOOD_ENABLED` | `false` | Master gate for the Phase 3F internal CR-workflow dogfooding graph (`src/lib/sdlc-harness/cr-graph/**`). Off ⇒ every entrypoint refuses with `disabled` and issues **zero** database reads. Child stages also require `SDLC_DELEGATION_ENABLED=true`. |
 
 What a fan-out does, in order: check the master gate; validate the batch; refuse a nested
 dispatch; apply the rank-direction policy; then verify **every** child against `agents ⋈
@@ -534,3 +535,28 @@ foreground human work is never blocked. `SDLC_MODEL_COST_ENABLED` and
 need a separate approved operational CR to turn on. See the
 [CR-3E plan](docs/change-requests/20261203T043430Z-cr-phase3-cr-3e-financial-governance-execution-plan.md)
 and [evidence](docs/change-requests/evidence/phase3-cr-3e.md).
+
+### Phase 3F CR-workflow dogfooding (off by default)
+
+CR-3F wires the repository's own change-request workflow (`docs/agentic-change-request-workflow.md`)
+as a default-off, server-side graph under `src/lib/sdlc-harness/cr-graph/` backed by an additive
+append-only status ledger (`cr_workflow_events`):
+
+- **Default-off & identity boundaries:** `SDLC_CR_DOGFOOD_ENABLED` defaults to `false` (exact
+  literal `"true"` required; zero DB reads when off). Child stages (triage, plan drafting,
+  verification evidence) additionally require `SDLC_DELEGATION_ENABLED=true`, resolve identity via
+  Phase 3A `resolveDelegationPrincipal`, and intersect grants with `tool.risk === "read"` for
+  read-only stages.
+- **Explicit P-2 boundary (no automated code execution):** implementation remains human /
+  branch-based because the sandbox execution engine (`P-2`) is unresolved. Any autonomous request
+  for `execute_implementation_code` is refused fail-closed with `p2_execution_blocked`.
+- **Human governance gates remain invariant:** triage drafts are advisory (never post to GitHub or
+  approve scope); plan drafts queue governed `files.create` v1 requests awaiting human approval
+  and enforce UTC versioning (`docs/document-versioning.md`), immutability, and `Status: Draft`;
+  verification (`verify.ts`) is 100% spawn-free, validates the frozen 9-check §8 manifest
+  (exercised externally via `scripts/qa-cr-verify.mjs`), and escalates to `escalated_human` after
+  3 server-derived repair failures. All 11 autonomous-authority actions (plan self-approval, PR
+  approval/merge, release, risk acceptance, flag flip, issue close, direct GitHub writes, etc.)
+  are refused and audited. See the
+  [CR-3F plan](docs/change-requests/20261203T063313Z-cr-phase3-cr-3f-dogfooding-execution-plan.md)
+  and [evidence](docs/change-requests/evidence/phase3-cr-3f.md).
