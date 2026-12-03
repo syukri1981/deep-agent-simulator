@@ -767,6 +767,13 @@ export default function GuideView({
             </div>
           </div>
           <p>
+            <Key>Independent phase gates.</Key> With <code className="font-mono text-[12px]">SDLC_PHASE_GATES_ENABLED=true</code>, completing a phase
+            requires current deterministic evidence, a server-resolved independent reviewer, and an append-only staff decision bound to
+            the exact evidence digest. The next phase starts only in the same guarded transaction. Risk acceptance is separately flagged
+            and bounded to one emitted finding. Local, fan-out, and model reviews are labelled <strong>Advisory — not approval</strong>;
+            they cannot approve, complete, advance, or accept risk. Demo mode has no human authority. Flags off keep the legacy lifecycle.
+          </p>
+          <p>
             The dashboard&apos;s stand-up collects each member&apos;s update from their tasks and has the lead&apos;s model summarise it. Health
             is derived, never typed in: progress against the expected pace, blocked tasks and the deadline decide whether a project
             is on track, at risk or off track.

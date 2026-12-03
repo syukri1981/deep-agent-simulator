@@ -9,6 +9,94 @@
  * the same catalogue, and nothing here touches a database or a provider.
  */
 
+import type { VerificationVerdict } from "./verification/verdict";
+
+export type GateEvidenceKind =
+  | "sdlc_artifact"
+  | "project_report"
+  | "rasq_verdict"
+  | "traceability"
+  | "human";
+
+export type GateCriterionMode = "deterministic" | "advisory-model" | "human";
+export type GateBlockingSeverity = "blocking" | "advisory";
+
+/** Stored on each SDLC_PHASES entry; no DB, provider, clock, or network value. */
+export type PhaseCriterion = {
+  /** Stable, phase-scoped identifier. */
+  id: string;
+  /** Human-readable criterion. */
+  text: string;
+  evidenceKind: GateEvidenceKind;
+  mode: GateCriterionMode;
+  severity: GateBlockingSeverity;
+  /** All seven verdicts are accounted for; empty means not verdict-scoped. */
+  blockingVerdicts: readonly VerificationVerdict[];
+  /** Only deterministic/RASQ blocks may be covered by recorded human risk acceptance. */
+  requiresHumanRiskAcceptance: boolean;
+};
+
+/** All seven verdicts must be explicit; there is no default-allow branch. */
+export const GATE_VERDICTS: readonly VerificationVerdict[] = [
+  "not-configured",
+  "unlinked",
+  "absent",
+  "verified",
+  "failed",
+  "inconclusive",
+  "stale",
+];
+
+const commonPhaseCriteria = (phase: string): PhaseCriterion[] => [
+  {
+    id: `${phase}.verification-verdict`,
+    text: "The phase RADOF/RASQ verdict is Verified, or the blocking verdict has an applicable recorded human risk acceptance.",
+    evidenceKind: "rasq_verdict",
+    mode: "deterministic",
+    severity: "blocking",
+    blockingVerdicts: GATE_VERDICTS,
+    requiresHumanRiskAcceptance: true,
+  },
+  {
+    id: `${phase}.staff-decision`,
+    text: "An authenticated, role-checked human decision is recorded for this exact project, phase, and evidence digest.",
+    evidenceKind: "human",
+    mode: "human",
+    severity: "blocking",
+    blockingVerdicts: [],
+    requiresHumanRiskAcceptance: false,
+  },
+  {
+    id: `${phase}.advisory-review`,
+    text: "Any advisory review is clearly labeled and provenance-bound; it never substitutes for evidence or a human decision.",
+    evidenceKind: "traceability",
+    mode: "advisory-model",
+    severity: "advisory",
+    blockingVerdicts: [],
+    requiresHumanRiskAcceptance: false,
+  },
+];
+
+const deliverableCriterion = (phase: string): PhaseCriterion => ({
+  id: `${phase}.deliverable-published`,
+  text: "A same-phase SDLC artifact is published with matching content hash, byte length, version, path, and project report provenance.",
+  evidenceKind: "sdlc_artifact",
+  mode: "deterministic",
+  severity: "blocking",
+  blockingVerdicts: [],
+  requiresHumanRiskAcceptance: false,
+});
+
+const executionTraceabilityCriterion = (): PhaseCriterion => ({
+  id: "testing.execution-traceability",
+  text: "The latest verification snapshot contains at least one real Playwright or desktop execution run; mocks and dry runs alone are insufficient.",
+  evidenceKind: "traceability",
+  mode: "deterministic",
+  severity: "blocking",
+  blockingVerdicts: [],
+  requiresHumanRiskAcceptance: false,
+});
+
 export const SDLC_PHASES = [
   {
     key: "planning",
@@ -21,6 +109,7 @@ export const SDLC_PHASES = [
       "Set scope, budget and timeline with the sponsor",
       "Name what the project explicitly will not do",
     ],
+    criteria: [...commonPhaseCriteria("planning"), deliverableCriterion("planning")],
     reviewFocus: "Is the scope small enough to deliver, and does the plan name its risks?",
   },
   {
@@ -34,6 +123,7 @@ export const SDLC_PHASES = [
       "Check feasibility and dependencies on other systems",
       "Confirm compliance and security requirements",
     ],
+    criteria: [...commonPhaseCriteria("analysis"), deliverableCriterion("analysis")],
     reviewFocus: "Are the requirements complete, testable and agreed by the sponsor?",
   },
   {
@@ -47,6 +137,7 @@ export const SDLC_PHASES = [
       "Threat-model the risky parts of the solution",
       "Choose modules and integration points",
     ],
+    criteria: [...commonPhaseCriteria("design"), deliverableCriterion("design")],
     reviewFocus: "Does the design meet the requirements without adding unnecessary parts?",
   },
   {
@@ -60,6 +151,7 @@ export const SDLC_PHASES = [
       "Implement, review and document the changes",
       "Keep the board honest about blocked work",
     ],
+    criteria: [...commonPhaseCriteria("coding"), deliverableCriterion("coding")],
     reviewFocus: "Is the code complete against the design, and is anything silently blocked?",
   },
   {
@@ -73,6 +165,7 @@ export const SDLC_PHASES = [
       "Fix and retest the defects found",
       "Record what was tested and what was not",
     ],
+    criteria: [...commonPhaseCriteria("testing"), deliverableCriterion("testing"), executionTraceabilityCriterion()],
     reviewFocus: "Do the test results support a release decision, and who signs it off?",
   },
   {
@@ -86,6 +179,7 @@ export const SDLC_PHASES = [
       "Agree the rollback and support plan",
       "Ship to production and watch the first hours",
     ],
+    criteria: [...commonPhaseCriteria("deployment"), deliverableCriterion("deployment")],
     reviewFocus: "Is the release reversible, observed and communicated to its users?",
   },
   {
@@ -99,6 +193,7 @@ export const SDLC_PHASES = [
       "Track cost, performance and reliability",
       "Feed regressions back into the roadmap",
     ],
+    criteria: [...commonPhaseCriteria("maintenance"), deliverableCriterion("maintenance")],
     reviewFocus: "Are the fixes reaching production, and is the cost of ownership known?",
   },
 ] as const;

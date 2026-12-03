@@ -45,6 +45,10 @@ export default function DashboardView({
   verificationSnapshot,
   verificationConfigured,
   verificationRasqHref,
+  phaseGatesEnabled = false,
+  gateAuthenticated = false,
+  gateCanDecide = false,
+  gateRiskAcceptanceEnabled = false,
 }: {
   workspace: Workspace;
   role: ActingRole;
@@ -57,6 +61,10 @@ export default function DashboardView({
   verificationSnapshot: VerificationSnapshotDTO | null;
   verificationConfigured: boolean;
   verificationRasqHref: string | null;
+  phaseGatesEnabled?: boolean;
+  gateAuthenticated?: boolean;
+  gateCanDecide?: boolean;
+  gateRiskAcceptanceEnabled?: boolean;
 }) {
   const { projects, agents, models, connections, projectPolicy } = workspace;
   // A model is usable when its selected numeric slot is set; slot names stay server-side.
@@ -448,6 +456,10 @@ export default function DashboardView({
                           verificationSnapshot={p.id === initialProjectId ? verificationSnapshot : null}
                           verificationConfigured={verificationConfigured}
                           verificationRasqHref={verificationRasqHref}
+                          phaseGatesEnabled={phaseGatesEnabled}
+                          gateAuthenticated={gateAuthenticated}
+                          gateCanDecide={gateCanDecide}
+                          gateRiskAcceptanceEnabled={gateRiskAcceptanceEnabled}
                         />
 
                         <div>

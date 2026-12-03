@@ -16,7 +16,7 @@
     "mcp:token": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp-token.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/*.test.mjs",
+    "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test --test-concurrency=2 tests/*.test.mjs",
     "qa:vfs": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test tests/sdlc-vfs*.test.mjs",
     "qa:delegation": "node --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-delegation.mjs",
     "skills:sync": "node --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/skills-sync.mjs"

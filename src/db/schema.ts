@@ -1,4 +1,5 @@
 import {
+  type AnySQLiteColumn,
   index,
   integer,
   real,
@@ -1363,3 +1364,60 @@ export const agentAsyncTaskEvents = sqliteTable("agent_async_task_events", {
   detail: text("detail").notNull().default(""),
   createdAt: integer("created_at").notNull(),
 }, (t) => [uniqueIndex("agent_async_task_events_sequence_idx").on(t.taskId, t.sequence)]);
+
+/**
+ * Phase 3D: append-only human gate decisions. A revocation is a new row with
+ * `supersedesId`; no application path updates or deletes a decision.
+ */
+export const phaseGateDecisions = sqliteTable("phase_gate_decisions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  projectId: integer("project_id").notNull().references(() => projects.id),
+  phase: text("phase").notNull(),
+  decision: text("decision", { enum: ["approved", "rejected", "revoked"] }).notNull(),
+  evidenceDigest: text("evidence_digest").notNull(),
+  criteriaMethod: text("criteria_method").notNull(),
+  evaluationJson: text("evaluation_json", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+  reviewerAgentId: integer("reviewer_agent_id").references(() => agents.id),
+  reviewerName: text("reviewer_name"),
+  reviewerModelJson: text("reviewer_model_json", { mode: "json" }).$type<Record<string, unknown>>(),
+  actorUserId: integer("actor_user_id").notNull().references(() => authUsers.id),
+  actorAgentId: integer("actor_agent_id").notNull().references(() => agents.id),
+  actorUsername: text("actor_username").notNull(),
+  actorName: text("actor_name").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+  /** For revoked rows: the prior decision being revoked. No row is mutated. */
+  supersedesId: integer("supersedes_id"),
+}, (t) => [
+  index("phase_gate_decisions_project_phase_idx").on(t.projectId, t.phase),
+  index("phase_gate_decisions_digest_idx").on(t.projectId, t.phase, t.evidenceDigest),
+  uniqueIndex("phase_gate_decisions_supersedes_idx").on(t.supersedesId),
+]);
+
+/**
+ * Phase 3D: append-only bounded risk acceptances. Revocation is a separate
+ * `entryType: "revocation"` row referencing the acceptance; no UPDATE/DELETE.
+ */
+export const phaseRiskAcceptances = sqliteTable("phase_risk_acceptances", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  entryType: text("entry_type", { enum: ["acceptance", "revocation"] }).notNull(),
+  revokesAcceptanceId: integer("revokes_acceptance_id").references((): AnySQLiteColumn => phaseRiskAcceptances.id),
+  projectId: integer("project_id").notNull().references(() => projects.id),
+  phase: text("phase").notNull(),
+  evidenceDigest: text("evidence_digest").notNull(),
+  verdict: text("verdict").notNull(),
+  criterionId: text("criterion_id").notNull(),
+  scopeJson: text("scope_json", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+  reason: text("reason").notNull(),
+  actorUserId: integer("actor_user_id").notNull().references(() => authUsers.id),
+  actorAgentId: integer("actor_agent_id").notNull().references(() => agents.id),
+  actorUsername: text("actor_username").notNull(),
+  actorName: text("actor_name").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+}, (t) => [
+  index("phase_risk_acceptances_project_phase_idx").on(t.projectId, t.phase),
+  index("phase_risk_acceptances_digest_idx").on(t.projectId, t.phase, t.evidenceDigest),
+  uniqueIndex("phase_risk_acceptances_revokes_once_idx").on(t.revokesAcceptanceId),
+]);
