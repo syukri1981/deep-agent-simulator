@@ -2,7 +2,11 @@
 
 ```text
 Version:    20261203T043430Z
-Status:     draft — awaiting explicit owner approval (Stage 2 → 3 requires a GO)
+Status:     approved 2026-12-03 — owner GO recorded in session: "Approved. Execute WP-E1
+            through WP-E5 on this branch, run all Stage 4 verification checks cleanly, and open
+            a PR." §11 recommendations D-E1…D-E10 are accepted as the chosen options. Stage 3
+            (implementation) executed; Stage 4 local checks green — see
+            docs/change-requests/evidence/phase3-cr-3e.md. No flag enablement authorized.
 Supersedes: none
 CR Issue:   #23 (OPEN, read 2026-12-03; 0 comments, no labels, updated 2026-12-03T02:44:31Z);
             Phase 3 tracking #18 (OPEN). Prerequisites as found: #19 (3A, merged PR #25),
