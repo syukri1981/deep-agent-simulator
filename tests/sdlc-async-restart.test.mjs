@@ -3,11 +3,13 @@ import { test } from "node:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { eq } from "drizzle-orm";
-import { withEnv, withScratchDatabase } from "./support/tooling-test-utils.mjs";
+import { spawnTestTimeout, withEnv, withScratchDatabase } from "./support/tooling-test-utils.mjs";
 
 const flags = { SDLC_ASYNC_TASKS_ENABLED: "true", SDLC_DELEGATION_ENABLED: "true" };
 
-test("real killed claimant is fenced after simulated expiry; two processes race a claim", { timeout: 30000 }, async () => {
+// This test spawns a second Node process that boots the loader and the DB before asserting, so its
+// budget is scaled from the environment instead of a flat 30 s that contention alone can blow.
+test("real killed claimant is fenced after simulated expiry; two processes race a claim", { timeout: spawnTestTimeout(30_000) }, async () => {
   await withScratchDatabase(async ({ db, schema, databaseUrl }) => withEnv(flags, async () => {
     const loaded = await import("@/lib/sdlc-harness/async/tasks");
     await db.insert(schema.agents).values([
