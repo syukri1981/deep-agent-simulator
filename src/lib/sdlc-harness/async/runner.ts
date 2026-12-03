@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { agentAsyncTasks as tasks } from "@/db/schema";
+import { emitAsyncAuditEvent } from "./audit";
 import { asyncTasksEnabled } from "./flags";
 import {
   ASYNC_TERMINAL_STATUSES,
@@ -94,7 +95,10 @@ export async function reconcileExpiredClaimsWithPolicy(
           "reclaimed",
           at,
         );
-        if (won) reclaimed++;
+        if (won) {
+          reclaimed++;
+          emitAsyncAuditEvent("sdlc.async.reclaimed", { taskId: row.id, attempt: row.attempt, maxAttempts: row.maxAttempts });
+        }
       } else {
         const errorCode = safe ? "exhausted" : "unsafe_retry";
         const won = await transitionAsyncTask(
@@ -104,7 +108,10 @@ export async function reconcileExpiredClaimsWithPolicy(
           "dead_letter_escalation",
           at,
         );
-        if (won) deadLettered++;
+        if (won) {
+          deadLettered++;
+          emitAsyncAuditEvent("sdlc.async.dead_letter_escalation", { taskId: row.id, attempt: row.attempt, errorCode });
+        }
       }
     }
 
@@ -163,13 +170,13 @@ export async function consumePendingResumptions(
         }
         return "resumed" as const;
       });
-      if (outcome === "resumed") resumed++;
-    } catch (error) {
-      if (error === ROLLBACK_RESUMPTION || error instanceof Error || typeof error === "string") {
-        failed++;
-      } else {
-        failed++;
+      if (outcome === "resumed") {
+        resumed++;
+        emitAsyncAuditEvent("sdlc.async.parent_resumed", { taskId: candidate.id });
       }
+    } catch {
+      failed++;
+      emitAsyncAuditEvent("sdlc.async.resumption_failed", { taskId: candidate.id, errorCode: "resumption_failed" });
     }
   }
 

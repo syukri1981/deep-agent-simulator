@@ -4,6 +4,7 @@ import { and, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { agentAsyncTasks as tasks, agentAsyncTaskEvents as events, agents, projectMembers, projects } from "@/db/schema";
 import type { db as database } from "@/db";
 import { isRank, rankLevel } from "@/lib/hierarchy";
+import { sanitizeAsyncDetail, type AsyncErrorCode } from "./audit";
 import { asyncTasksEnabled } from "./flags";
 
 export type AsyncTx = Parameters<Parameters<typeof database.transaction>[0]>[0];
@@ -31,7 +32,7 @@ export interface AsyncAdmissionInput {
 
 export type AsyncAdmissionResult =
   | { ok: true; taskId: string; deduplicated: boolean }
-  | { ok: false; code: string };
+  | { ok: false; code: AsyncErrorCode };
 
 const CONTROL_ID = "__sdlc_async_pause_control__";
 export const ASYNC_TERMINAL_STATUSES = ["succeeded", "failed", "cancelled", "timed_out", "dead_letter"] as const;
@@ -53,7 +54,7 @@ async function transition(tx: Tx, row: Row, patch: Partial<typeof tasks.$inferIn
     .where(and(eq(tasks.id, row.id), eq(tasks.version, row.version), eq(tasks.status, row.status)))
     .returning({ id: tasks.id });
   if (!changed.length) return false;
-  await tx.insert(events).values({ taskId: row.id, sequence: row.version + 1, event: `sdlc.async.${event}`, detail, createdAt: at });
+  await tx.insert(events).values({ taskId: row.id, sequence: row.version + 1, event: `sdlc.async.${event}`, detail: sanitizeAsyncDetail(detail), createdAt: at });
   return true;
 }
 
