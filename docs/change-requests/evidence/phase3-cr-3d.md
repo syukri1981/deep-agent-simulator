@@ -67,6 +67,17 @@ into its 30-second timeout; bounded concurrency completed the same suite reliabl
 run was also invalidated by orphaned test processes left by earlier interrupted runs; after
 terminating those processes, the same suite completed cleanly with no orphan processes.
 
+**Reproduced again at head `99712f6`, and it is not gate-related.** One full-suite run stalled past
+600 s: `tests/sdlc-async-restart.test.mjs` (`real killed claimant is fenced after simulated expiry;
+two processes race a claim`) hit its 30 s `testTimeoutFailure` mid-suite and the runner then produced
+no further output until it was killed. The same file passes solo in 4.2 s, and the whole suite passed
+on an immediate clean re-run — `1..189`, `# tests 330`, `# pass 330`, `# fail 0` in 75.5 s, with zero
+surviving node processes. The test spawns real claimant processes and is sensitive to CPU contention
+from concurrent scratch-database migrations; it is pre-existing, unrelated to
+`src/lib/sdlc-harness/gates/**`, and CR-3D neither fixes nor worsens it. It is recorded here because
+it can turn CI red on an untouched commit: the durable fix is a load-scaled per-test timeout or moving
+the claim race off the shared scheduler, which belongs to its own CR.
+
 ### Focused gate coverage
 
 - `tests/sdlc-gate-criteria.test.mjs`
