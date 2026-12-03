@@ -50,9 +50,14 @@ function isBefore(a: string, b: string): boolean {
   return a < b;
 }
 
-/** Has `fetchedAt` aged beyond `staleAfterHours` against now? */
-function isAged(fetchedAt: string, staleAfterHours: number): boolean {
-  const ageMs = Date.now() - ISO_MS(fetchedAt);
+/**
+ * Has `fetchedAt` aged beyond `staleAfterHours` against `nowMs`?
+ *
+ * `nowMs` is explicit for gate evaluation; omitting it preserves the legacy
+ * ambient-clock behavior for ingestion and existing callers.
+ */
+function isAged(fetchedAt: string, staleAfterHours: number, nowMs: number): boolean {
+  const ageMs = nowMs - ISO_MS(fetchedAt);
   return ageMs > staleAfterHours * 60 * 60 * 1000;
 }
 
@@ -61,6 +66,8 @@ export interface ProjectVerdictOptions {
   phaseUpdatedAt: string | null;
   fetchedAt: string;
   staleAfterHours: number;
+  /** Explicit clock for deterministic gate evaluation; defaults to Date.now(). */
+  nowMs?: number;
 }
 
 /** Predominance: `needsReview` is the strictly largest single status count. */
@@ -117,7 +124,7 @@ export function projectVerdict(runs: { executor: string; statusCounts: { passed:
   // or beyond the policy threshold is honest about its age instead.
   if (verdict === "verified" || verdict === "failed") {
     const predatesPhase = options.phaseUpdatedAt !== null && isBefore(options.fetchedAt, options.phaseUpdatedAt);
-    if (predatesPhase || isAged(options.fetchedAt, options.staleAfterHours)) {
+    if (predatesPhase || isAged(options.fetchedAt, options.staleAfterHours, options.nowMs ?? Date.now())) {
       verdict = "stale";
     }
   }

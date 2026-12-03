@@ -541,6 +541,7 @@ const dbPhasesUpdate: RegisteredTool<PhaseUpdateInput, Awaited<ReturnType<typeof
         status: args.status,
         actorId: actor.id,
         actorName: actor.name,
+        gate: { kind: "approved-tool", requestId: context.requestId, agentId: actor.id },
       });
     } catch (error) {
       throw new ToolExecutionError("validation", error instanceof Error ? error.message : "The phase update was refused.");

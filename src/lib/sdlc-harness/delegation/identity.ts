@@ -93,11 +93,14 @@ const refuse = (code: DelegationRefusalCode, input: DelegationPrincipalInput | n
   return { ok: false, code, message: refusalMessages[code] };
 };
 
-export async function resolveDelegationPrincipal(input: DelegationPrincipalInput): Promise<DelegationResolution> {
+export async function resolveDelegationPrincipal(
+  input: DelegationPrincipalInput,
+  opts: { db?: Pick<typeof import("@/db").db, "select"> } = {},
+): Promise<DelegationResolution> {
   if (!delegationEnabled()) return refuse("disabled", null);
   if (!input || !Number.isSafeInteger(input.projectId) || input.projectId <= 0
     || !Number.isSafeInteger(input.childAgentId) || input.childAgentId <= 0) return refuse("validation", null);
-  const { db } = await import("@/db");
+  const db = opts.db ?? (await import("@/db")).db;
   const [agent] = await db.select({
     id: agents.id,
     name: agents.name,

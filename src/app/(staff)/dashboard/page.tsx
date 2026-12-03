@@ -4,6 +4,8 @@ import { getWorkspace, verificationForProject } from "@/lib/data";
 import { getActingRole } from "@/lib/acting-role";
 import { todayUtc } from "@/lib/projects";
 import { normalizeVerificationPolicy, isConfigured } from "@/lib/verification/policy";
+import { phaseGatesEnabled, riskAcceptanceEnabled } from "@/lib/sdlc-harness/gates/flags";
+import { requireStaffAccess } from "@/lib/auth/session";
 import type { VerificationLinkDTO, VerificationSnapshotDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +16,15 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ project?: string }>;
 }) {
-  const [workspace, role, params, policy] = await Promise.all([
+  const gatesOn = phaseGatesEnabled();
+  const [workspace, role, params, policy, access] = await Promise.all([
     getWorkspace(),
     getActingRole(),
     searchParams,
     normalizeVerificationPolicy(),
+    // The staff layout already establishes access. Avoid an extra auth read on
+    // the legacy flag-off dashboard path.
+    gatesOn ? requireStaffAccess() : Promise.resolve(null),
   ]);
   const requested = Number(params?.project);
   const initialProjectId =
@@ -51,6 +57,10 @@ export default async function DashboardPage({
       verificationSnapshot={verificationSnapshot}
       verificationConfigured={isConfigured(policy)}
       verificationRasqHref={verificationRasqHref}
+      phaseGatesEnabled={gatesOn}
+      gateAuthenticated={access?.mode === "session"}
+      gateCanDecide={access?.mode === "session" && role === "manager"}
+      gateRiskAcceptanceEnabled={gatesOn && riskAcceptanceEnabled()}
     />
   );
 }

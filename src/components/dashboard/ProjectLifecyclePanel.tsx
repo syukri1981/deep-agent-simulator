@@ -12,6 +12,7 @@ import {
   setProjectPhaseStatus,
 } from "@/app/actions";
 import PocAdvisoryReviews from "@/components/tool-approvals/PocAdvisoryReviews";
+import PhaseGatePanel from "@/components/dashboard/PhaseGatePanel";
 import { reviewPhaseDecision } from "@/lib/poc-approval-review";
 import ProjectionPanel from "@/components/risk/ProjectionPanel";
 import VerificationPanel from "@/components/dashboard/VerificationPanel";
@@ -120,11 +121,21 @@ function PhaseRow({
   phase,
   role,
   actor,
+  agents,
+  phaseGatesEnabled = false,
+  gateAuthenticated = false,
+  gateCanDecide = false,
+  gateRiskAcceptanceEnabled = false,
 }: {
   project: ProjectDTO;
   phase: ProjectPhaseDTO;
   role: ActingRole;
   actor: AgentDTO | null;
+  agents: AgentDTO[];
+  phaseGatesEnabled?: boolean;
+  gateAuthenticated?: boolean;
+  gateCanDecide?: boolean;
+  gateRiskAcceptanceEnabled?: boolean;
 }) {
   const router = useRouter();
   const meta = phaseMeta(phase.phase);
@@ -133,7 +144,12 @@ function PhaseRow({
   const [reviewStatus, setReviewStatus] = useState<PhaseStatus>("completed");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [open, setOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
   const canMove = canUpdateProjectStatus(role).ok;
+  const gateAvailable = phaseGatesEnabled && gateAuthenticated;
+  const reviewers = agents
+    .filter((agent) => project.memberIds.includes(agent.id) || project.leadId === agent.id)
+    .map((agent) => ({ id: agent.id, name: agent.name }));
   const reviewCount = phase.reports.filter((report) => report.kind === "review").length;
   const reportCount = phase.reports.filter((report) => report.kind === "report").length;
 
@@ -215,6 +231,16 @@ function PhaseRow({
               ))}
             </select>
           ) : null}
+          {gateAvailable && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              aria-expanded={gateOpen}
+              onClick={() => setGateOpen((value) => !value)}
+            >
+              {gateOpen ? "Hide gate" : "Gate"}
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void writeReports()}>
             <ClipboardList size={14} aria-hidden="true" />
             {busy ? "Writing…" : "Write review & report"}
@@ -235,8 +261,19 @@ function PhaseRow({
               {(Object.keys(PHASE_STATUS_LABEL) as PhaseStatus[]).map((status) => <option key={status} value={status}>{PHASE_STATUS_LABEL[status]}</option>)}
             </select>
           </label>
-          <PocAdvisoryReviews reviews={reviewPhaseDecision(phase.status, reviewStatus, { reviews: reviewCount, reports: reportCount })} />
+          <PocAdvisoryReviews gateLabeled={phaseGatesEnabled} reviews={reviewPhaseDecision(phase.status, reviewStatus, { reviews: reviewCount, reports: reportCount })} />
         </details>
+      )}
+
+      {gateAvailable && gateOpen && (
+        <PhaseGatePanel
+          projectId={project.id}
+          phase={phase.phase}
+          phaseName={phase.name}
+          canDecide={gateCanDecide && canMove}
+          riskAcceptanceEnabled={gateRiskAcceptanceEnabled}
+          reviewers={reviewers}
+        />
       )}
 
       {message && (
@@ -560,6 +597,10 @@ export default function ProjectLifecyclePanel({
   verificationSnapshot,
   verificationConfigured,
   verificationRasqHref,
+  phaseGatesEnabled = false,
+  gateAuthenticated = false,
+  gateCanDecide = false,
+  gateRiskAcceptanceEnabled = false,
 }: {
   project: ProjectDTO;
   projects: ProjectDTO[];
@@ -573,6 +614,12 @@ export default function ProjectLifecyclePanel({
   verificationSnapshot: VerificationSnapshotDTO | null;
   verificationConfigured: boolean;
   verificationRasqHref: string | null;
+  /** Server-read gate flag; false preserves the legacy panel exactly. */
+  phaseGatesEnabled?: boolean;
+  /** Authenticated staff may read a dossier; only IT Management may decide. */
+  gateAuthenticated?: boolean;
+  gateCanDecide?: boolean;
+  gateRiskAcceptanceEnabled?: boolean;
 }) {
   const router = useRouter();
   const completed = project.phases.filter((phase) => phase.status === "completed").length;
@@ -623,7 +670,18 @@ export default function ProjectLifecyclePanel({
         </div>
         <ol className="mt-3 space-y-2">
           {project.phases.map((phase) => (
-            <PhaseRow key={phase.phase} project={project} phase={phase} role={role} actor={actor} />
+            <PhaseRow
+              key={phase.phase}
+              project={project}
+              phase={phase}
+              role={role}
+              actor={actor}
+              agents={agents}
+              phaseGatesEnabled={phaseGatesEnabled}
+              gateAuthenticated={gateAuthenticated}
+              gateCanDecide={gateCanDecide}
+              gateRiskAcceptanceEnabled={gateRiskAcceptanceEnabled}
+            />
           ))}
         </ol>
       </section>

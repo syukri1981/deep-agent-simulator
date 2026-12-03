@@ -437,6 +437,8 @@ nothing here can approve, complete or advance a phase, accept risk, merge or rel
 | `SDLC_DELEGATION_ENABLED` | `false` | Master gate. Off ⇒ every dispatch refuses with a typed `disabled` and issues **zero** database reads. |
 | `SDLC_FANOUT_PHASE_ARTIFACTS_ENABLED` | `false` | Lets `generatePhaseArtifacts` compose the phase **review** from bounded child findings. Does nothing unless the master gate is also exactly `true`. |
 | `SDLC_FANOUT_MEETINGS_ENABLED` | `false` | Lets a meeting fan out so each invited bot answers once under its own identity. Also requires the master gate. A meeting only fans out when every attendee belongs to exactly one common active project; otherwise the deterministic transcript is kept. |
+| `SDLC_PHASE_GATES_ENABLED` | `false` | Enables independent phase-gate evaluation, staff decision/risk ledgers, and the guarded `completed` writer. Off ⇒ the legacy lifecycle writer path is unchanged and no gate rows are read or written. |
+| `SDLC_RISK_ACCEPTANCE_ENABLED` | `false` | Allows bounded, staff-only risk acceptance for an exact project/phase/evidence/criterion/verdict. Effective only when `SDLC_PHASE_GATES_ENABLED` is also exactly `true`. |
 
 What a fan-out does, in order: check the master gate; validate the batch; refuse a nested
 dispatch; apply the rank-direction policy; then verify **every** child against `agents ⋈
@@ -469,9 +471,23 @@ concern.
 
 Known limits, stated so nobody infers more: the fan-in covers the review artifact only (the
 report keeps the single-author path); a meeting fan-out replaces the single-model transcript
-rather than adding to it; durable/asynchronous work, cost accounting and phase-gate
-evaluation are **not** part of this. See the [CR-3B plan](docs/change-requests/20261202T152130Z-cr-phase3-cr-3b-fanout-execution-plan.md)
+rather than adding to it; durable/asynchronous work and cost accounting are **not** part of this.
+Phase-gate evaluation is the separate CR-3D surface below. See the [CR-3B plan](docs/change-requests/20261202T152130Z-cr-phase3-cr-3b-fanout-execution-plan.md)
 and [evidence](docs/change-requests/evidence/phase3-cr-3b.md).
+
+### Independent phase gates (Phase 3 CR-3D, default off)
+
+When `SDLC_PHASE_GATES_ENABLED` is exactly `true`, completing any of the seven phases requires a
+current deterministic evidence evaluation, an independent server-resolved reviewer, and an
+append-only staff decision bound to the exact project/phase/evidence digest. Reviewer resolution
+additionally requires `SDLC_DELEGATION_ENABLED=true`. The next phase starts only inside the same
+guarded transaction. `failed`, `stale`, `absent`, `inconclusive`,
+`not-configured`, and `unlinked` verdicts block by default; a separately flagged, bounded staff
+risk acceptance can cover only the exact emitted finding and never substitutes for the human
+decision. Advisory/local/model reviews are labeled **Advisory — not approval** and cannot change
+eligibility. Demo mode cannot record decisions or risk acceptance. Flags off preserve the legacy
+lifecycle path. See the [CR-3D plan](docs/change-requests/20261202T224116Z-cr-phase3-cr-3d-gate-execution-plan.md)
+and [evidence](docs/change-requests/evidence/phase3-cr-3d.md).
 
 ### Phase 3C async ledger (incomplete POC)
 

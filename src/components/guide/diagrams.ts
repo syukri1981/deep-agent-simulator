@@ -149,6 +149,26 @@ export const GUIDE_DIAGRAMS: GuideDiagram[] = [
   H --> W["project_reports written only here"]`,
   },
   {
+    key: "phase-gates",
+    title: "How a phase gate keeps authority human and evidence-bound",
+    caption:
+      "CR-3D evaluates gates only when the exact flag is true. Evidence and reviewer separation are re-resolved inside one write-serialized transaction; an approved staff decision is mandatory, bounded risk acceptance can cover only an emitted deterministic/RASQ finding, and advisory output never changes eligibility.",
+    chart: `flowchart TD
+  F{"SDLC_PHASE_GATES_ENABLED<br/>exactly true?"}
+  F -->|no| LEG["Legacy lifecycle writer<br/>no gate reads or writes"]
+  F -->|yes| E["Collect bounded evidence<br/>artifacts, reports, RASQ links/snapshots/runs"]
+  E --> V["Evaluate all seven verdicts<br/>336h freshness and provenance"]
+  V --> R{"Independent reviewer<br/>agent + configured model slot?"}
+  R -->|no| B["Blocked: reviewer separation"]
+  R -->|yes| D{"Approved staff decision<br/>exact project/phase/digest?"}
+  D -->|no| B2["Blocked: decision required"]
+  D -->|yes| K{"Every blocking finding covered?<br/>risk acceptance exact + unexpired"}
+  K -->|no| B3["Blocked: evidence or risk"]
+  K -->|yes| W["Conditional completed write<br/>BEGIN IMMEDIATE transaction"]
+  W --> N["Next phase starts in the same transaction<br/>activity and status requests"]
+  A["Local / fan-out / model review<br/>Advisory — not approval"] -.-> V`,
+  },
+  {
     key: "sdlc-styles",
     title: "Seven SDLC phases, five management styles",
     caption:

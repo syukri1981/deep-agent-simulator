@@ -52,9 +52,38 @@ import {
   notificationLog,
   remoteExecutionJobs,
   employeeAccounts,
+  phaseGateDecisions,
+  phaseRiskAcceptances,
 } from "@/db/schema";
 import { getWorkspace, toPhaseReport, toVisitor } from "@/lib/data";
 import { writeProjectPhaseStatus } from "@/lib/project-phase-service";
+import { collectGateEvidence } from "@/lib/sdlc-harness/gates/evidence";
+import { evaluateGate } from "@/lib/sdlc-harness/gates/evaluate";
+import { composeGateDossier, type GateDossier } from "@/lib/sdlc-harness/gates/dossier";
+import { isGatePhase } from "@/lib/sdlc-harness/gates/criteria";
+import { phaseGatesEnabled, riskAcceptanceEnabled } from "@/lib/sdlc-harness/gates/flags";
+import {
+  GATE_DECISION_MAX_TTL_MS,
+  GATE_RISK_MAX_TTL_MS,
+  appendGateDecision,
+  appendRiskAcceptance,
+  assertAcceptanceMatchesFinding,
+  boundedGateReason,
+  decisionEvaluationJson,
+  isValidGateDigest,
+  parseGateScope,
+  revokeGateDecision,
+  revokeRiskAcceptance,
+  type GateActor,
+} from "@/lib/sdlc-harness/gates/ledger";
+import {
+  ADVISORY_MAX_BYTES,
+  ADVISORY_MAX_HISTORY,
+  MAX_ADVISORY_REPAIRS,
+  parseAdvisoryGrade,
+  resolveReviewerSeparation,
+} from "@/lib/sdlc-harness/gates/review";
+import { ADVISORY_METHOD } from "@/lib/sdlc-harness/gates/constants";
 import { saveMasterPrompt } from "@/lib/chat-context";
 import {
   renameChatSession,
@@ -131,6 +160,7 @@ import type {
 } from "@/lib/types";
 import { PROVIDERS, TASK_STATUSES, VISIT_PURPOSES } from "@/lib/types";
 import { isPhaseStatus, isSdlcPhaseKey, nextPhaseKey, phaseMeta, SDLC_PHASES, PHASE_STATUS_LABEL } from "@/lib/sdlc";
+import type { SdlcPhaseKey } from "@/lib/sdlc";
 import {
   actingBotFor,
   canAssignStaff,
@@ -1586,7 +1616,7 @@ export async function removeProjectMember(projectId: number, agentId: number): P
  * request instead. Any open status requests for the project are closed by the update.
  */
 export async function setProjectPhaseStatus(projectId: number, phase: string, status: string): Promise<ActionResult> {
-  await requireStaffAccess();
+  const access = await requireStaffAccess();
   if (!isInt(projectId) || !isSdlcPhaseKey(phase) || !isPhaseStatus(status)) {
     return { ok: false, error: "Unknown project, phase or status." };
   }
@@ -1597,6 +1627,9 @@ export async function setProjectPhaseStatus(projectId: number, phase: string, st
     const project = workspace.projects.find((entry) => entry.id === projectId);
     if (!project) return { ok: false, error: "That project is no longer on the board." };
     if (project.archivedAt) return { ok: false, error: "Restore the project before updating its status." };
+    if (phaseGatesEnabled() && status === "completed" && access.mode !== "session") {
+      return { ok: false, error: "An authenticated staff session is required to complete a gated phase." };
+    }
 
     const meta = phaseMeta(phase);
     const writtenPhase = await writeProjectPhaseStatus({
@@ -1605,6 +1638,15 @@ export async function setProjectPhaseStatus(projectId: number, phase: string, st
       status,
       actorId: bot?.id ?? null,
       actorName: bot?.name ?? "System",
+      gate: access.mode === "session"
+        ? {
+            kind: "staff-session",
+            userId: access.session.userId,
+            agentId: access.session.agent.id,
+            username: access.session.username,
+            actingRole: role,
+          }
+        : undefined,
     });
 
     if (status === "completed") {
@@ -2630,4 +2672,491 @@ export async function publishSdlcArtifact(projectId: number, artifactId: number,
   if (access.mode !== "session") return { ok: false as const, message: "An authenticated staff session is required." };
   const { publishArtifactForStaff } = await import("@/lib/sdlc-harness/publish-artifact");
   return publishArtifactForStaff(access.session.agent.id, projectId, artifactId, expectedHash);
+}
+
+/* ==========================================================================
+ * Phase 3D — staff-only phase-gate decisions, risk acceptance, and dossier
+ *
+ * Every mutation requires an authenticated staff session (demo has no human
+ * principal), the server-read acting role, fresh deterministic evidence, and
+ * the exact evidence digest. Model/advisory output never grants authority.
+ * ========================================================================== */
+
+type GateSession = Extract<Awaited<ReturnType<typeof requireStaffAccess>>, { mode: "session" }>;
+
+function gateActor(session: GateSession["session"]): GateActor {
+  return {
+    userId: session.userId,
+    agentId: session.agent.id,
+    username: session.username,
+    name: session.agent.name,
+  };
+}
+
+function parseGateExpiry(
+  value: string | null | undefined,
+  now: Date,
+  maxTtlMs: number,
+): { ok: true; value: Date | null } | { ok: false; error: string } {
+  if (value === null || value === undefined || value === "") return { ok: true, value: null };
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return { ok: false, error: "The expiry is invalid." };
+  if (parsed.getTime() <= now.getTime()) return { ok: false, error: "The expiry must be in the future." };
+  if (parsed.getTime() - now.getTime() > maxTtlMs) return { ok: false, error: "The expiry exceeds the approved maximum." };
+  return { ok: true, value: parsed };
+}
+
+async function gateMutationContext(): Promise<
+  | { ok: true; session: GateSession["session"]; actor: GateActor }
+  | { ok: false; error: string }
+> {
+  const access = await requireStaffAccess();
+  if (access.mode !== "session") return { ok: false, error: "An authenticated staff session is required." };
+  const { role } = await actingContext();
+  if (!canUpdateProjectStatus(role).ok) {
+    return { ok: false, error: "Only IT Management may record gate decisions or risk acceptance." };
+  }
+  return { ok: true, session: access.session, actor: gateActor(access.session) };
+}
+
+/** Record an append-only human gate decision against fresh evidence. */
+export async function recordPhaseGateDecisionAction(input: {
+  projectId: number;
+  phase: SdlcPhaseKey;
+  decision: "approved" | "rejected";
+  evidenceDigest: string;
+  reviewerAgentId?: number | null;
+  reason: string;
+  expiresAt?: string | null;
+}): Promise<ActionResult<{ id: number }>> {
+  const context = await gateMutationContext();
+  if (!context.ok) return { ok: false, error: context.error };
+  if (!phaseGatesEnabled()) return { ok: false, error: "Phase gates are disabled." };
+  if (!isInt(input.projectId) || input.projectId < 1 || !isSdlcPhaseKey(input.phase) || !isGatePhase(input.phase)) {
+    return { ok: false, error: "Unknown project or phase." };
+  }
+  if (input.decision !== "approved" && input.decision !== "rejected") {
+    return { ok: false, error: "Unknown gate decision." };
+  }
+  if (!isValidGateDigest(input.evidenceDigest)) return { ok: false, error: "The evidence digest is invalid." };
+  const reason = boundedGateReason(input.reason);
+  if (!reason) return { ok: false, error: "A bounded reason is required." };
+  const reviewerAgentId = input.reviewerAgentId ?? null;
+  if (reviewerAgentId !== null && (!isInt(reviewerAgentId) || reviewerAgentId < 1)) {
+    return { ok: false, error: "The reviewer is invalid." };
+  }
+  if (input.decision === "approved" && reviewerAgentId === null) {
+    return { ok: false, error: "An independent reviewer is required for gate approval." };
+  }
+  const now = new Date();
+  const expiry = parseGateExpiry(input.expiresAt, now, GATE_DECISION_MAX_TTL_MS);
+  if (!expiry.ok) return { ok: false, error: expiry.error };
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id, archivedAt: projects.archivedAt })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!project) return { ok: false as const, error: "That project no longer exists." };
+      if (project.archivedAt) return { ok: false as const, error: "Restore the project before recording a decision." };
+
+      const snapshot = await collectGateEvidence(input.projectId, input.phase, { db: tx, now });
+      const evaluation = evaluateGate(snapshot);
+      if (evaluation.evidenceDigest !== input.evidenceDigest) {
+        return { ok: false as const, error: "The evidence changed. Reload the dossier before deciding." };
+      }
+
+      let separation: Awaited<ReturnType<typeof resolveReviewerSeparation>> | null = null;
+      if (reviewerAgentId !== null) {
+        separation = await resolveReviewerSeparation(
+          { projectId: input.projectId, phase: input.phase, reviewerAgentId },
+          { db: tx, now },
+        );
+        if (!separation.ok) return { ok: false as const, error: "Reviewer separation could not be proven." };
+      }
+
+      const reviewer = separation?.ok ? separation.reviewer : null;
+      const evaluationJson = decisionEvaluationJson(evaluation, separation?.ok
+        ? {
+            authorIds: separation.authorIds,
+            implementerIds: separation.implementerIds,
+            reviewerAgentId: reviewer?.agentId ?? null,
+            reviewerName: reviewer?.name ?? null,
+            slotCompared: separation.slotCompared,
+          }
+        : undefined);
+      const row = await appendGateDecision(tx, {
+        projectId: input.projectId,
+        phase: input.phase,
+        decision: input.decision,
+        evidenceDigest: evaluation.evidenceDigest,
+        criteriaMethod: evaluation.method,
+        evaluationJson,
+        reviewerAgentId: reviewer?.agentId ?? null,
+        reviewerName: reviewer?.name ?? null,
+        reviewerModelJson: reviewer?.model ? { ...reviewer.model } : null,
+        actor: context.actor,
+        reason,
+        createdAt: now,
+        expiresAt: expiry.value,
+      });
+      await tx.insert(projectActivity).values({
+        projectId: input.projectId,
+        actorId: context.actor.agentId,
+        actorName: context.actor.name,
+        action: "phase_gate_decision",
+        detail: `${phaseMeta(input.phase).name} gate ${input.decision} (${evaluation.evidenceDigest.slice(0, 12)}).`,
+      });
+      return { ok: true as const, data: { id: row.id } };
+    }, { behavior: "immediate" });
+    if (!result.ok) return result;
+    revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("recordPhaseGateDecisionAction failed", error);
+    return { ok: false, error: "The gate decision could not be recorded." };
+  }
+}
+
+/** Revoke a prior decision by appending a revocation row; the original is untouched. */
+export async function revokePhaseGateDecisionAction(input: {
+  decisionId: number;
+  reason: string;
+}): Promise<ActionResult<{ id: number }>> {
+  const context = await gateMutationContext();
+  if (!context.ok) return { ok: false, error: context.error };
+  if (!phaseGatesEnabled()) return { ok: false, error: "Phase gates are disabled." };
+  if (!isInt(input.decisionId) || input.decisionId < 1) return { ok: false, error: "Unknown decision." };
+  const reason = boundedGateReason(input.reason);
+  if (!reason) return { ok: false, error: "A bounded reason is required." };
+  const now = new Date();
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [target] = await tx.select().from(phaseGateDecisions).where(eq(phaseGateDecisions.id, input.decisionId)).limit(1);
+      if (!target) return { ok: false as const, error: "That gate decision no longer exists." };
+      const [project] = await tx
+        .select({ id: projects.id, archivedAt: projects.archivedAt })
+        .from(projects)
+        .where(eq(projects.id, target.projectId))
+        .limit(1);
+      if (!project || project.archivedAt) return { ok: false as const, error: "That project is not available." };
+      const row = await revokeGateDecision(tx, { target, actor: context.actor, reason, createdAt: now });
+      await tx.insert(projectActivity).values({
+        projectId: target.projectId,
+        actorId: context.actor.agentId,
+        actorName: context.actor.name,
+        action: "phase_gate_decision_revoked",
+        detail: `${phaseMeta(target.phase as SdlcPhaseKey).name} gate decision revoked.`,
+      });
+      return { ok: true as const, data: { id: row.id } };
+    }, { behavior: "immediate" });
+    if (!result.ok) return result;
+    revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("revokePhaseGateDecisionAction failed", error);
+    return { ok: false, error: "The gate decision could not be revoked." };
+  }
+}
+
+/** Record bounded risk acceptance for one currently emitted blocking finding. */
+export async function acceptPhaseRiskAction(input: {
+  projectId: number;
+  phase: SdlcPhaseKey;
+  evidenceDigest: string;
+  criterionId: string;
+  verdict: VerificationVerdict;
+  scope: unknown;
+  reason: string;
+  expiresAt?: string | null;
+}): Promise<ActionResult<{ id: number }>> {
+  const context = await gateMutationContext();
+  if (!context.ok) return { ok: false, error: context.error };
+  if (!phaseGatesEnabled() || !riskAcceptanceEnabled()) return { ok: false, error: "Risk acceptance is disabled." };
+  if (!isInt(input.projectId) || input.projectId < 1 || !isSdlcPhaseKey(input.phase) || !isGatePhase(input.phase)) {
+    return { ok: false, error: "Unknown project or phase." };
+  }
+  if (!isValidGateDigest(input.evidenceDigest)) return { ok: false, error: "The evidence digest is invalid." };
+  const scope = parseGateScope(input.scope);
+  if (!scope) return { ok: false, error: "The risk-acceptance scope is invalid." };
+  const reason = boundedGateReason(input.reason);
+  if (!reason) return { ok: false, error: "A bounded reason is required." };
+  const now = new Date();
+  const expiry = parseGateExpiry(input.expiresAt, now, GATE_RISK_MAX_TTL_MS);
+  if (!expiry.ok) return { ok: false, error: expiry.error };
+  if (!expiry.value) return { ok: false, error: "Risk acceptance requires an expiry." };
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id, archivedAt: projects.archivedAt })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!project) return { ok: false as const, error: "That project no longer exists." };
+      if (project.archivedAt) return { ok: false as const, error: "Restore the project before accepting risk." };
+      const snapshot = await collectGateEvidence(input.projectId, input.phase, { db: tx, now });
+      const evaluation = evaluateGate(snapshot);
+      if (evaluation.evidenceDigest !== input.evidenceDigest) {
+        return { ok: false as const, error: "The evidence changed. Reload the dossier before accepting risk." };
+      }
+      try {
+        assertAcceptanceMatchesFinding({
+          evaluation,
+          criterionId: input.criterionId,
+          verdict: input.verdict,
+          scope,
+        });
+      } catch (error) {
+        return { ok: false as const, error: error instanceof Error ? error.message : "The risk acceptance does not match current evidence." };
+      }
+      const row = await appendRiskAcceptance(tx, {
+        projectId: input.projectId,
+        phase: input.phase,
+        evidenceDigest: evaluation.evidenceDigest,
+        verdict: input.verdict,
+        criterionId: input.criterionId,
+        scope,
+        actor: context.actor,
+        reason,
+        createdAt: now,
+        expiresAt: expiry.value as Date,
+      });
+      await tx.insert(projectActivity).values({
+        projectId: input.projectId,
+        actorId: context.actor.agentId,
+        actorName: context.actor.name,
+        action: "phase_risk_accepted",
+        detail: `${phaseMeta(input.phase).name} risk accepted for ${input.criterionId} (${input.verdict}).`,
+      });
+      return { ok: true as const, data: { id: row.id } };
+    }, { behavior: "immediate" });
+    if (!result.ok) return result;
+    revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("acceptPhaseRiskAction failed", error);
+    return { ok: false, error: "The risk acceptance could not be recorded." };
+  }
+}
+
+/** Revoke a risk acceptance by appending a revocation row. */
+export async function revokePhaseRiskAcceptanceAction(input: {
+  acceptanceId: number;
+  reason: string;
+}): Promise<ActionResult<{ id: number }>> {
+  const context = await gateMutationContext();
+  if (!context.ok) return { ok: false, error: context.error };
+  if (!phaseGatesEnabled() || !riskAcceptanceEnabled()) return { ok: false, error: "Risk acceptance is disabled." };
+  if (!isInt(input.acceptanceId) || input.acceptanceId < 1) return { ok: false, error: "Unknown risk acceptance." };
+  const reason = boundedGateReason(input.reason);
+  if (!reason) return { ok: false, error: "A bounded reason is required." };
+  const now = new Date();
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [target] = await tx.select().from(phaseRiskAcceptances).where(eq(phaseRiskAcceptances.id, input.acceptanceId)).limit(1);
+      if (!target) return { ok: false as const, error: "That risk acceptance no longer exists." };
+      if (target.entryType !== "acceptance") return { ok: false as const, error: "Only an acceptance can be revoked." };
+      const [project] = await tx
+        .select({ id: projects.id, archivedAt: projects.archivedAt })
+        .from(projects)
+        .where(eq(projects.id, target.projectId))
+        .limit(1);
+      if (!project || project.archivedAt) return { ok: false as const, error: "That project is not available." };
+      const row = await revokeRiskAcceptance(tx, { target, actor: context.actor, reason, createdAt: now });
+      await tx.insert(projectActivity).values({
+        projectId: target.projectId,
+        actorId: context.actor.agentId,
+        actorName: context.actor.name,
+        action: "phase_risk_acceptance_revoked",
+        detail: `${phaseMeta(target.phase as SdlcPhaseKey).name} risk acceptance revoked.`,
+      });
+      return { ok: true as const, data: { id: row.id } };
+    }, { behavior: "immediate" });
+    if (!result.ok) return result;
+    revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("revokePhaseRiskAcceptanceAction failed", error);
+    return { ok: false, error: "The risk acceptance could not be revoked." };
+  }
+}
+
+/** Staff-only dossier read model. Deterministic, advisory, and human sections stay separate. */
+export async function getPhaseGateDossierAction(
+  projectId: number,
+  phase: SdlcPhaseKey,
+): Promise<ActionResult<GateDossier>> {
+  const access = await requireStaffAccess();
+  if (access.mode !== "session") return { ok: false, error: "An authenticated staff session is required." };
+  if (!phaseGatesEnabled()) return { ok: false, error: "Phase gates are disabled." };
+  if (!isInt(projectId) || projectId < 1 || !isSdlcPhaseKey(phase) || !isGatePhase(phase)) {
+    return { ok: false, error: "Unknown project or phase." };
+  }
+  try {
+    const now = new Date();
+    const [project] = await db
+      .select({ id: projects.id, archivedAt: projects.archivedAt })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1);
+    if (!project || project.archivedAt) return { ok: false, error: "That project is not available." };
+    const dossier = await composeGateDossier(projectId, phase, { now });
+    return { ok: true, data: dossier };
+  } catch (error) {
+    console.error("getPhaseGateDossierAction failed", error);
+    return { ok: false, error: "The gate dossier could not be assembled." };
+  }
+}
+
+/**
+ * Staff-owned advisory grade persistence. Not a registered tool. The reviewer
+ * is re-resolved server-side and the repair count is derived from stored rows.
+ */
+export type PhaseAdvisoryActionResult =
+  | { ok: true; data: { id: number; repairsUsed: number; escalated: boolean } }
+  | { ok: false; error: string; code?: "escalated_human" };
+
+export async function recordPhaseAdvisoryGradeAction(input: {
+  projectId: number;
+  phase: SdlcPhaseKey;
+  evidenceDigest: string;
+  reviewerAgentId: number;
+  grade: unknown;
+}): Promise<PhaseAdvisoryActionResult> {
+  const context = await gateMutationContext();
+  if (!context.ok) return { ok: false, error: context.error };
+  if (!phaseGatesEnabled()) return { ok: false, error: "Phase gates are disabled." };
+  if (!isInt(input.projectId) || input.projectId < 1 || !isSdlcPhaseKey(input.phase) || !isGatePhase(input.phase)) {
+    return { ok: false, error: "Unknown project or phase." };
+  }
+  if (!isInt(input.reviewerAgentId) || input.reviewerAgentId < 1) return { ok: false, error: "The reviewer is invalid." };
+  if (!isValidGateDigest(input.evidenceDigest)) return { ok: false, error: "The evidence digest is invalid." };
+  let parsed: ReturnType<typeof parseAdvisoryGrade>;
+  try {
+    parsed = parseAdvisoryGrade(input.grade);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The advisory grade is invalid." };
+  }
+  if (parsed.reviewerAgentId !== input.reviewerAgentId) {
+    return { ok: false, error: "The advisory reviewer does not match the selected reviewer." };
+  }
+  const now = new Date();
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id, archivedAt: projects.archivedAt })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!project || project.archivedAt) return { ok: false as const, error: "That project is not available." };
+      const snapshot = await collectGateEvidence(input.projectId, input.phase, { db: tx, now });
+      const evaluation = evaluateGate(snapshot);
+      if (evaluation.evidenceDigest !== input.evidenceDigest) {
+        return { ok: false as const, error: "The evidence changed. Reload the dossier before grading." };
+      }
+      const separation = await resolveReviewerSeparation(
+        { projectId: input.projectId, phase: input.phase, reviewerAgentId: input.reviewerAgentId },
+        { db: tx, now },
+      );
+      if (!separation.ok) return { ok: false as const, error: "Reviewer separation could not be proven." };
+
+      const priorRows = await tx
+        .select({ body: projectReports.body })
+        .from(projectReports)
+        .where(and(
+          eq(projectReports.projectId, input.projectId),
+          eq(projectReports.phase, input.phase),
+          eq(projectReports.sourceLabel, ADVISORY_METHOD),
+        ))
+        .orderBy(desc(projectReports.id))
+        .limit(ADVISORY_MAX_HISTORY + 1);
+      // A bounded history fails closed: if it overflows, no further automatic
+      // repair is admitted without human escalation.
+      let priorRepairs = priorRows.length > ADVISORY_MAX_HISTORY ? MAX_ADVISORY_REPAIRS : 0;
+      for (const row of priorRows.slice(0, ADVISORY_MAX_HISTORY)) {
+        try {
+          const envelope = JSON.parse(row.body) as {
+            method?: string;
+            evidenceDigest?: string;
+            reviewerAgentId?: number;
+            verdict?: string;
+            grade?: unknown;
+          };
+          if (envelope.method !== ADVISORY_METHOD
+            || envelope.evidenceDigest !== input.evidenceDigest
+            || envelope.reviewerAgentId !== input.reviewerAgentId
+            || !envelope.grade) {
+            continue;
+          }
+          // Re-parse the canonical grade so malformed historical rows cannot
+          // inflate the server-derived repair count.
+          const grade = parseAdvisoryGrade(envelope.grade);
+          if (grade.reviewerAgentId !== input.reviewerAgentId || grade.verdict !== envelope.verdict) continue;
+          if (grade.verdict === "needs_revision" || grade.verdict === "failed") priorRepairs += 1;
+        } catch {
+          // A malformed historical row is not a repair credit.
+        }
+      }
+      const isRepair = parsed.verdict === "needs_revision" || parsed.verdict === "failed";
+      if (isRepair && priorRepairs >= MAX_ADVISORY_REPAIRS) {
+        return { ok: false as const, error: "Automatic repair is exhausted; human escalation is required.", code: "escalated_human" as const };
+      }
+      // The stored value is the number of prior repair outcomes (0, 1, 2);
+      // the fourth automatic repair is refused above. Never trust the client.
+      const repairsUsed = Math.min(MAX_ADVISORY_REPAIRS, priorRepairs);
+      // Provenance is server-resolved; a client-supplied model is ignored.
+      const resolvedModel = separation.reviewer.model;
+      const grade = {
+        ...parsed,
+        model: resolvedModel
+          ? {
+              id: resolvedModel.id,
+              provider: resolvedModel.provider,
+              modelId: resolvedModel.modelId,
+              keySlot: resolvedModel.keySlot,
+            }
+          : null,
+        repairsUsed,
+      };
+      const envelope = {
+        method: ADVISORY_METHOD,
+        evidenceDigest: input.evidenceDigest,
+        reviewerAgentId: input.reviewerAgentId,
+        verdict: grade.verdict,
+        repairsUsed,
+        grade,
+      };
+      const body = JSON.stringify(envelope);
+      if (Buffer.byteLength(body, "utf8") > ADVISORY_MAX_BYTES + 1_024) {
+        return { ok: false as const, error: "The advisory record exceeds its bound." };
+      }
+      const [row] = await tx.insert(projectReports).values({
+        projectId: input.projectId,
+        phase: input.phase,
+        kind: "review",
+        summary: `Advisory grade: ${grade.verdict} — not approval`.slice(0, 240),
+        body,
+        source: grade.provenance.source,
+        sourceLabel: ADVISORY_METHOD,
+        authorId: input.reviewerAgentId,
+      }).returning({ id: projectReports.id });
+      await tx.insert(projectActivity).values({
+        projectId: input.projectId,
+        actorId: context.actor.agentId,
+        actorName: context.actor.name,
+        action: "gate_advisory",
+        detail: `${phaseMeta(input.phase).name} advisory grade ${grade.verdict} (repair ${repairsUsed}/${MAX_ADVISORY_REPAIRS}).`,
+      });
+      return { ok: true as const, data: { id: row.id, repairsUsed, escalated: false } };
+    }, { behavior: "immediate" });
+    if (!result.ok) return result;
+    revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("recordPhaseAdvisoryGradeAction failed", error);
+    return { ok: false, error: "The advisory grade could not be recorded." };
+  }
 }
