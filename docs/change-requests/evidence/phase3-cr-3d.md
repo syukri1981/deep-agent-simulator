@@ -8,6 +8,7 @@ Plan:       docs/change-requests/20261202T224116Z-cr-phase3-cr-3d-gate-execution
 Flags:      SDLC_PHASE_GATES_ENABLED=false (default)
             SDLC_RISK_ACCEPTANCE_ENABLED=false (default)
 PR:         #30 (https://github.com/syukri1981/deep-agent-simulator/pull/30)
+Runtime:    Node v22.22.3, npm 10.9.8, linux x64
 ```
 
 ## Scope delivered
@@ -85,6 +86,84 @@ Coverage includes all seven verdicts across all seven phases, explicit-clock sta
 stability/sensitivity, read-only collection, advisory provenance exclusion, reviewer/model-slot
 collusion, append-only revocation, expiry, exact risk scope, one-winner concurrent completion,
 flag-off legacy behavior, and the writer call graph.
+
+## Definition-of-Done verification pass (clean install at `75d96a6`)
+
+Run after `rm -rf .next` and a full `npm ci` rebuild of `node_modules`, from a clean tree
+(`git status --porcelain` empty). `git diff --check` against `4ffc76b2` is clean.
+
+| # | Command | Exit | Exact result |
+| :--- | :--- | :--- | :--- |
+| 1 | `npm ci --ignore-scripts` | 0 | `added 620 packages, and audited 621 packages in 20s`; deprecation notice for `eslint@9.39.4` only |
+| 2 | `npm run typecheck` (`tsc --noEmit`) | 0 | no output |
+| 3 | `npm run lint` (`eslint .`) | 0 | no output |
+| 4 | `npm test` | 0 | `1..189` top-level TAP tests; `# tests 330`, `# pass 330`, `# fail 0`, `# cancelled 0`, `# skipped 0`, `# todo 0`; 48 test files; 34 gate tests (29 top-level + 5 nested under `phase gate guard`) in 12 files |
+| 5 | `npm run build` | 0 | `Compiled successfully in 30.8s`; 54 route rows; 7 Turbopack warnings, all pre-existing `Dynamic filesystem access causes tracing of the whole project` in `src/lib/tooling/adapters/files.ts:180,181`, `adapters/media.ts:24`, `approval-preview.ts:55,62,65`, `orchestrator.ts:170` — no file added or newly broken by this CR |
+| 6 | `npm run qa:delegation` | 0 | `"ok": true, "harness": "qa-delegation", "cr": "cr-3a", "checks": 14, "passed": 14, "failed": 0, "failures": []` |
+| 7 | `npm run db:migrate` on scratch DB | 0 | `migrations applied successfully!`; 65 tables, including exactly `phase_gate_decisions` and `phase_risk_acceptances`; indexes `phase_gate_decisions_{project_phase,digest,supersedes}_idx`, `phase_risk_acceptances_{project_phase,digest,revokes_once}_idx`; **re-running migrate is a no-op success** |
+| 8 | `npm start` + `curl /api/health` | 0 | Next 16.4.6 `Ready in 128ms`; `{"ok":true}` HTTP 200 |
+| 9 | `curl -o /dev/null -w "%{http_code} %{redirect_url}" /` | 0 | `HTTP 307 Location: /login` |
+| 10 | `curl /login` | 0 | `HTTP 200` (13,946 bytes) |
+| 11 | `curl /dashboard`, `curl /guide` (no session) | 0 | both `HTTP 307 → /login`; no unintended auth change |
+| 12 | `npm run skills:sync -- --check` | 0 | `Validated 1 skill bundle(s).` |
+| 13 | `npm run radof-tool -- health --json` | 0 | `"ok": true`; `harness/aiToolCalls/files/database` all `false`; `warnings: []` |
+
+Row 7 uses `DATABASE_URL=file:<temp>` with `TURSO_*`/`DATABASE_AUTH_TOKEN` unset, mirroring the
+CI step in `.github/workflows/ci.yml`.
+
+### Flag-off boot on the pre-3D schema (plan P-006)
+
+The migrated scratch DB was copied and both new tables dropped (`63` tables, gate tables absent),
+then `npm start` was run again with both flags unset. `curl` results were unchanged:
+`{"ok":true}` on `/api/health`, `307 → /login` on `/`, `200` on `/login`, `307` on `/guide`. No
+missing-table error appeared in the server log. After the authenticated-row smoke, both gate
+tables still held `0` rows, so a flag-off boot writes nothing.
+
+### Registry, deny-list and append-only scans (commands + output)
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Registry frozen | `node … /tmp/reg.mjs` importing `@/lib/tooling/registry` | `TOOLS.length = 21`; `db.phases.update = {"risk":"write","approval":"required","timeoutMs":5000,"maxResultBytes":50000}`; `entries missing risk/approval/timeout/maxResultBytes: none`; `src/lib/tooling/registry.ts` untouched by the diff |
+| Harness refuses when off | `npm run radof-tool -- tools list --json` | `{"ok": false, "error": {"code": "disabled", "message": "Tool harness disabled."}}` — expected with `TOOL_HARNESS_ENABLED` unset; the listing itself was therefore not exercised through the tool path |
+| Gate ledgers append-only | `grep -rnE "(gateDecisions\|gateR\|phaseGate\|riskAccept)[A-Za-z]*\.(update\|delete)\(" src/` | `count: 0` |
+| No raw mutation SQL | `grep -rniE "(update\|delete from)[^;]*(phase_gate_decisions\|phase_risk_acceptances)" src/ drizzle/20261202233104_living_red_skull/migration.sql` (excluding `CREATE`) | `count: 0` |
+| Insert-only write surface | `grep -nE "db\.insert\(\|\.update\(\|\.delete\(" src/lib/sdlc-harness/gates/ledger.ts` | 4 hits, all `db.insert(...)`: decision, acceptance, and the two revocation rows |
+| Frozen paths untouched | `git diff 4ffc76b2..HEAD --name-only -- <path>` per path | `0 changed` for `.github/workflows`, `compose.yaml`, `Dockerfile`, `sidecar`, `sandbox-worker`, `tests/tooling-loader.test.mjs`, `tests/support/tooling-test-utils.mjs`, `src/proxy.ts`, `src/lib/auth`, `next.config.ts` |
+| Migration discipline | `git diff --name-status 4ffc76b2..HEAD -- drizzle/` | only `A drizzle/20261202233104_living_red_skull/{migration.sql,snapshot.json}`; no prior migration directory edited |
+
+### Secret scan of the PR diff
+
+On the 16,266 added lines of `git diff 4ffc76b2..HEAD`:
+
+- token-shaped literal assignments (`api_key|secret|token|password|authorization|bearer` = `"…"`,
+  excluding obvious canaries such as `masked|placeholder|example|dummy|fixture|canary|redact|fake|invalid|wrong`): `count: 0`
+- provider key prefixes (`gh[pousr]_`, `github_pat_`, `sk-…`, `xox[baprs]-`, `AKIA…`): `count: 0`
+- JWT-shaped `eyJ….….…` strings: `count: 0`; PEM private-key headers: `count: 0`
+- `.env*` / `**/secret*` deny-list globs: only `.env.example`, which adds
+  `SDLC_PHASE_GATES_ENABLED=false` and `SDLC_RISK_ACCEPTANCE_ENABLED=false` with comments — no value
+  to generate, no secret. `npm audit --json`: 1 finding, `cross-spawn` critical, `isDirect: false`
+  (transitive; `package.json` diff changes only the `test` script, so no dependency was added or bumped).
+
+### `/guide` diagram
+
+`node … /tmp/guide-diagram.mjs` importing `@/components/guide/diagrams`: `diagram count: 17`,
+`duplicate keys: none`, `phase-gates present: true`, chart 906 chars, `flowchart TD` declared,
+bracket balance `[` = 9 and `]` = 9. Rendered HTML was **not** verified: `/guide` is
+staff-authenticated and this sandbox has no seeded session, so the proof is typecheck plus the
+structure check above.
+
+### Not proven by this workspace
+
+- `verify (20)` on head `75d96a6` was still `in_progress` when this section was written; the same
+  job passed on `b96388f` in 2m34s. Treat the CR-3D CI acceptance criterion as green only on the
+  head where both matrix legs complete.
+- Authenticated `/guide` and `/dashboard` HTML, a real browser flow, staging, canary, provider-backed
+  advisory calls, and flag enablement in any environment: not run here.
+- Branch protection: `GET /repos/…/branches/main/protection` returned `403 Resource not accessible
+  by integration`, so whether `verify (20)`/`verify (22)` are configured as required checks could not
+  be read with this token; a GitHub administrator must confirm.
+- Human security review of `src/lib/project-phase-service.ts` and owner approval of plan §11
+  Decisions 1–7: not recorded in this workspace.
 
 ## Flag matrix
 
