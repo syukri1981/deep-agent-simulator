@@ -34,6 +34,35 @@ export const aiModels = sqliteTable("ai_models", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
 });
 
+/**
+ * Phase 3E: staff-maintained model pricing (plan §3.4 D4 Option A, issue #23).
+ * Models never set prices; a missing or unexpired-out row means cost is `unknown`,
+ * never a guess. Money is integer minor units per 1M tokens (IDR whole rupiah, same
+ * rule as `project_budgets`/`finance_entries`). `effective_to` NULL means the price
+ * never expires — the `isExpired` semantics of `sdlc-harness/gates/ledger.ts`.
+ */
+export const modelPricing = sqliteTable(
+  "model_pricing",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    provider: text("provider").notNull(), // openai | anthropic | google | opencode | opencode_payg
+    modelId: text("model_id").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    /** Price per 1M input tokens, integer minor units. */
+    inputPerMillionMinor: integer("input_per_million_minor").notNull(),
+    /** Price per 1M output tokens, integer minor units. */
+    outputPerMillionMinor: integer("output_per_million_minor").notNull(),
+    effectiveFrom: integer("effective_from", { mode: "timestamp_ms" }).notNull(),
+    /** NULL = never expires (inclusive expiry boundary at equality, per `isExpired`). */
+    effectiveTo: integer("effective_to", { mode: "timestamp_ms" }),
+    /** Where the number came from (vendor page, invoice, staff note) — free text, staff-owned. */
+    sourceLabel: text("source_label").notNull().default(""),
+    createdById: integer("created_by_id").references(() => agents.id, { onDelete: "set null" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
+  },
+  (t) => [index("model_pricing_model_idx").on(t.provider, t.modelId)],
+);
+
 export const skills = sqliteTable("skills", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
@@ -641,6 +670,12 @@ export const aiCalls = sqliteTable(
     modelId: text("model_id").notNull(), // provider-facing model string, not the catalogue row
     /** chat | scrum | meeting | sdlc_report */
     workflow: text("workflow").notNull().default("chat"),
+    // Phase 3E: nullable correlation ids (delegation / task / run). Observational only —
+    // no FK, written only when a caller supplies them, and they never feed back into the
+    // provider-reported usage columns below.
+    delegationRunId: text("delegation_run_id"),
+    agentTaskId: text("agent_task_id"),
+    runId: text("run_id"),
     /** Nulled when a bot is removed; `actorName` is the snapshot that survives. */
     actorId: integer("actor_id").references(() => agents.id, { onDelete: "set null" }),
     actorName: text("actor_name").notNull().default(""),
@@ -682,6 +717,55 @@ export const aiCalls = sqliteTable(
     index("ai_calls_workflow_idx").on(t.workflow),
     index("ai_calls_actor_idx").on(t.actorId),
     index("ai_calls_status_idx").on(t.status),
+  ],
+);
+
+/**
+ * Phase 3E: append-only cost posting ledger (plan §3.4 D4, issue #23). One `cost` row per
+ * provider call when — and only when — provider usage and an unexpired `model_pricing` row
+ * both exist; `unknown` cost produces no row (gap is derivable from `ai_calls`). A
+ * `promotion` row is the idempotency marker for staff promotion into `finance_entries`
+ * (D-E8): revocation-style append, never an UPDATE. Totals must always filter
+ * `entry_kind = 'cost'` — promotion markers carry a NULL amount on purpose.
+ */
+export const agentCostPostings = sqliteTable(
+  "agent_cost_postings",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Deterministic unique key: `<call_id>:<method>:p<pricing_id>` (cost), `promote:<key>` (marker). */
+    postingKey: text("posting_key").notNull(),
+    /** cost | promotion */
+    entryKind: text("entry_kind").notNull().default("cost"),
+    /** Promotion markers only: the source cost posting key being marked. NULL on cost rows. */
+    promotesPostingKey: text("promotes_posting_key"),
+    /** `ai_calls.call_id` of the provider attempt (observational reference, no FK). */
+    callId: text("call_id").notNull(),
+    /** Server-resolved via the task correlation when available; NULL means unbudgeted (D-E3). */
+    projectId: integer("project_id"),
+    /** Copied correlation for reconciliation. */
+    agentTaskId: text("agent_task_id"),
+    runId: text("run_id"),
+    delegationRunId: text("delegation_run_id"),
+    provider: text("provider").notNull(),
+    modelId: text("model_id").notNull(),
+    /** `model_pricing.id` the estimate used; NULL on promotion markers. */
+    pricingId: integer("pricing_id"),
+    /** Integer minor units; NULL on promotion markers — totals filter `entry_kind`. */
+    amountMinor: integer("amount_minor"),
+    currency: text("currency").notNull().default("IDR"),
+    /** Estimation method label (cost rows) or `ratih-promotion.v1` (markers). */
+    method: text("method").notNull(),
+    /** Confidence label, e.g. `provider-usage-staff-pricing`; never a bare number. */
+    confidence: text("confidence").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(cast((julianday('now') - 2440587.5) * 86400000 as integer))`),
+  },
+  (t) => [
+    uniqueIndex("agent_cost_postings_key_idx").on(t.postingKey),
+    // SQLite unique indexes permit many NULLs, so cost rows are unaffected;
+    // exactly one promotion marker may exist per source posting.
+    uniqueIndex("agent_cost_postings_promotes_idx").on(t.promotesPostingKey),
+    index("agent_cost_postings_call_idx").on(t.callId),
+    index("agent_cost_postings_project_idx").on(t.projectId, t.entryKind),
   ],
 );
 

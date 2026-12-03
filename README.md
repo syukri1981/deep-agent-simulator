@@ -439,6 +439,8 @@ nothing here can approve, complete or advance a phase, accept risk, merge or rel
 | `SDLC_FANOUT_MEETINGS_ENABLED` | `false` | Lets a meeting fan out so each invited bot answers once under its own identity. Also requires the master gate. A meeting only fans out when every attendee belongs to exactly one common active project; otherwise the deterministic transcript is kept. |
 | `SDLC_PHASE_GATES_ENABLED` | `false` | Enables independent phase-gate evaluation, staff decision/risk ledgers, and the guarded `completed` writer. Off ⇒ the legacy lifecycle writer path is unchanged and no gate rows are read or written. |
 | `SDLC_RISK_ACCEPTANCE_ENABLED` | `false` | Allows bounded, staff-only risk acceptance for an exact project/phase/evidence/criterion/verdict. Effective only when `SDLC_PHASE_GATES_ENABLED` is also exactly `true`. |
+| `SDLC_MODEL_COST_ENABLED` | `false` | Master gate for observational model-cost postings (Phase 3E). Off ⇒ zero reads of `model_pricing`/`agent_cost_postings` and the telemetry write path is byte-identical. CR-3E never enables it. |
+| `SDLC_COST_BUDGETS_ENABLED` | `false` | Allows project-budget evaluation and the circuit breaker that opens the 3C async pause control. Effective only when `SDLC_MODEL_COST_ENABLED` is also exactly `true`. Foreground human work is never blocked. |
 
 What a fan-out does, in order: check the master gate; validate the batch; refuse a nested
 dispatch; apply the rank-direction policy; then verify **every** child against `agents ⋈
@@ -500,3 +502,20 @@ sent to dead letter rather than retried. Deadline maintenance is a separate trus
 seam callable with the gates off; no route or operator interface invokes it. Consequently there
 is no automatic drain or deadline-liveness guarantee. This is not production enablement; see
 `docs/change-requests/evidence/phase3-cr-3c.md` for the current limitations and verification.
+
+### Phase 3E observational cost governance (off by default)
+
+CR-3E adds labeled cost *observations*, not accounting: staff-maintained model pricing in
+`model_pricing` and an append-only `agent_cost_postings` ledger with one row per provider call
+when — and only when — provider usage and an unexpired price both exist. Missing data yields an
+`unknown` result and **no** number; the gap stays derivable from `ai_calls`. Estimates are
+labeled `ratih-obs-estimate.v1` in integer minor units, and promotion into `finance_entries` is
+a session-gated staff server action (`promoteCostPostingAction`) that is idempotent through a
+promotion marker — there is no UI surface. Budgets read the existing staff-owned
+`project_budgets` row; a breach opens the 3C async pause control (the single breaker path),
+resume happens only through a recorded staff decision (`resumeCostBreakerAction`), and
+foreground human work is never blocked. `SDLC_MODEL_COST_ENABLED` and
+`SDLC_COST_BUDGETS_ENABLED` both default to `false`, are never enabled by CR-3E, and would
+need a separate approved operational CR to turn on. See the
+[CR-3E plan](docs/change-requests/20261203T043430Z-cr-phase3-cr-3e-financial-governance-execution-plan.md)
+and [evidence](docs/change-requests/evidence/phase3-cr-3e.md).

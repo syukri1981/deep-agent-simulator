@@ -47,6 +47,7 @@ import {
   type AiCallWorkflow,
 } from "./ai-call-format";
 import type { Provider } from "./types";
+import { modelCostEnabled } from "./sdlc-harness/cost/flags";
 
 /** One JSON row in `assistant_settings`, like `request_options` and `audit_retention`. */
 const SETTING_KEY = "ai_call_observability";
@@ -108,6 +109,16 @@ export interface AiCallAttempt {
   promptComponents?: AiCallPromptComponents | null;
   /** An explicit category, when the call site already knows better than the heuristic. */
   errorCategory?: AiCallErrorCategory | null;
+  /**
+   * Phase 3E: optional delegation/task/run correlation written to the additive nullable
+   * columns. Observational only — no caller supplies it today, so existing rows stay
+   * byte-identical, and it never touches the provider-reported usage fields.
+   */
+  correlation?: {
+    delegationRunId?: string | null;
+    agentTaskId?: string | null;
+    runId?: string | null;
+  } | null;
   /** Milliseconds to wait before the write is abandoned. Exposed for tests only. */
   writeBudgetMs?: number;
 }
@@ -120,6 +131,8 @@ export interface AiCallAttempt {
  * and provider usage are recorded either way, so a call without bodies is still diagnosable.
  */
 export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
+  const callId = crypto.randomUUID();
+  const usage = extractUsage(attempt.provider, attempt.responseJson ?? null);
   await guardWrite(
     async () => {
       const settings = await getAiCallSettings();
@@ -136,17 +149,19 @@ export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
         truncated = request.truncated || response.truncated;
       }
 
-      const usage = extractUsage(attempt.provider, attempt.responseJson ?? null);
       const errorCategory =
         attempt.errorCategory ??
         (attempt.status === "success" ? null : safeErrorCategory(attempt.error, attempt.httpStatus ?? null));
 
       await db.insert(s.aiCalls).values({
-        callId: crypto.randomUUID(),
+        callId,
         createdAt: new Date(),
         provider: attempt.provider,
         modelId: attempt.modelId.slice(0, 160),
         workflow: attempt.workflow,
+        delegationRunId: attempt.correlation?.delegationRunId ?? null,
+        agentTaskId: attempt.correlation?.agentTaskId ?? null,
+        runId: attempt.correlation?.runId ?? null,
         actorId: attempt.actorId,
         actorName: attempt.actorName.slice(0, 160),
         status: attempt.status,
@@ -174,6 +189,26 @@ export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
     },
     { timeoutMs: attempt.writeBudgetMs },
   );
+
+  // Phase 3E (WP-E2/E3): observational estimate + idempotent posting, strictly after the
+  // telemetry row exists and strictly behind the exact-literal flag. With the flag off this
+  // is one environment read — no import, no query, byte-identical legacy behaviour.
+  if (modelCostEnabled()) {
+    const { postCostForCall } = await import("@/lib/sdlc-harness/cost/ledger");
+    await guardWrite(
+      () =>
+        postCostForCall(db, {
+          callId,
+          provider: attempt.provider,
+          modelId: attempt.modelId.slice(0, 160),
+          usageSource: usage.usageSource,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          correlation: attempt.correlation ?? null,
+        }),
+      { label: "cost-posting" },
+    );
+  }
 }
 
 /**
@@ -191,6 +226,7 @@ export async function recordNoKeyAiCall(input: {
   actorId: number | null;
   actorName: string;
   promptComponents?: AiCallPromptComponents | null;
+  correlation?: AiCallAttempt["correlation"];
 }): Promise<void> {
   await guardWrite(async () => {
     await db.insert(s.aiCalls).values({
@@ -199,6 +235,9 @@ export async function recordNoKeyAiCall(input: {
       provider: input.provider,
       modelId: input.modelId.slice(0, 160),
       workflow: input.workflow,
+      delegationRunId: input.correlation?.delegationRunId ?? null,
+      agentTaskId: input.correlation?.agentTaskId ?? null,
+      runId: input.correlation?.runId ?? null,
       actorId: input.actorId,
       actorName: input.actorName.slice(0, 160),
       status: "error",
