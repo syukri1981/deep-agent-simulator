@@ -7,6 +7,7 @@ Baseline:   4ffc76b2501cc7c1dbf2646aa5834d18d05cdc62
 Plan:       docs/change-requests/20261202T224116Z-cr-phase3-cr-3d-gate-execution-plan.md
 Flags:      SDLC_PHASE_GATES_ENABLED=false (default)
             SDLC_RISK_ACCEPTANCE_ENABLED=false (default)
+PR:         #30 (https://github.com/syukri1981/deep-agent-simulator/pull/30)
 ```
 
 ## Scope delivered
@@ -55,6 +56,7 @@ migration directory was edited. No `project_phases` column was added.
 | `npm run build` | pass (Next.js production build, clean `.next`) |
 | `npx drizzle-kit generate` | "No schema changes, nothing to migrate" — schema and migration are in sync |
 | `npm run skills:sync -- --check` | pass — 1 bundle validated |
+| GitHub Actions on `b96388f` | pass — `verify (20)`, `verify (22)`, `sandbox-verify`, `sandbox-topology`, `sidecar-verify`, `sidecar-topology` |
 | `npm run radof-tool -- health --json` | pass — `ok: true` |
 | Scratch `npm run db:migrate` via `withScratchDatabase` | pass in gate/ledger tests |
 
