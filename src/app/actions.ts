@@ -3189,3 +3189,48 @@ export async function resumeCostBreakerAction(input: { reason: string }): Promis
     return { ok: false, error: "Background work could not be resumed." };
   }
 }
+
+/* ==========================================================================
+ * Phase 3E — promote an agent cost posting into finance_entries (staff server
+ * action; no UI surface, D-E7a). The finance gate is the existing session +
+ * financeAccess(view).canWrite composition (D-E9), verified before the core runs
+ * and re-checked there as defence in depth. Idempotent via the promotion marker
+ * (D-E8): a repeat call refuses with "already promoted".
+ * ========================================================================== */
+export async function promoteCostPostingAction(input: { postingKey: string }): Promise<ActionResult<{ financeEntryId: number }>> {
+  const access = await requireStaffAccess();
+  if (access.mode !== "session") {
+    return { ok: false, error: "An authenticated staff session is required to promote a cost posting." };
+  }
+  const view = await getFinanceView();
+  if (!financeAccess(view).canWrite) {
+    return { ok: false, error: "This account cannot write the finance ledger." };
+  }
+  try {
+    const workspace = await getWorkspace();
+    const bot = botForView(workspace, view);
+    const { promoteCostPosting } = await import("@/lib/sdlc-harness/cost/promote");
+    const result = await promoteCostPosting(db, {
+      postingKey: input?.postingKey ?? "",
+      actorName: bot?.name ?? "staff",
+      actorId: bot?.id ?? null,
+      financeWriteAllowed: true,
+    });
+    if (!result.ok) {
+      const messages: Record<string, string> = {
+        disabled: "Model cost governance is not enabled.",
+        forbidden: "This account cannot write the finance ledger.",
+        not_found: "That cost posting does not exist.",
+        no_project: "This posting has no project scope, so it cannot enter the project ledger.",
+        already_promoted: "This cost posting has already been promoted.",
+      };
+      return { ok: false, error: messages[result.code] };
+    }
+    revalidatePath("/finance");
+    revalidatePath("/audit");
+    return { ok: true, data: { financeEntryId: result.financeEntryId } };
+  } catch (error) {
+    console.error("promoteCostPostingAction failed", error);
+    return { ok: false, error: "The cost posting could not be promoted." };
+  }
+}
