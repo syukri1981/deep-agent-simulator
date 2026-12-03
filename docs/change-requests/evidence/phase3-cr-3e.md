@@ -110,9 +110,22 @@ full run; no `withEnv` in any test sets either flag to `"true"` outside cost-tes
 
 ## 7. CI (run 12)
 
-Filled after the PR head run completes; the PR description records the run id, the full
-40-char SHA, and per-step `started_at`/`completed_at` job times from
-`GET /actions/runs/<id>/jobs` (log endpoints are empty from this sandbox).
+Run `ci` id **47045089152** on the full 40-char SHA
+`f6be1c073a9914f2ea1ed2b18d76e69c52683c96` — **conclusion: success** (6/6 jobs).
+Queried by full SHA via `GET /actions/runs?head_sha=…`; per-step times from
+`GET /actions/runs/47045089152/jobs` (log endpoints are empty from this sandbox):
+
+| Job | Window (UTC) | Key steps (started → completed) |
+| --- | --- | --- |
+| verify (20) | 05:47:01 → 05:50:08 | `npm ci` 05:47:14→05:47:28; typecheck →05:47:47; lint →05:48:10; skills:sync →05:48:11; template →05:48:13; **npm test →05:49:15 (62 s)**; build →05:50:03 (48 s); scratch migration + operator health →05:50:05 |
+| verify (22) | 05:47:00 → 05:50:10 | `npm ci` 05:47:15→05:47:33; typecheck →05:47:52; lint →05:48:15; **npm test →05:49:19 (62 s)**; build →05:50:07; scratch health →05:50:08 |
+| sidecar-verify | 05:47:01 → 05:47:40 | pytest / ruff / compileall / no-DB-settings assertions green |
+| sandbox-verify | 05:47:00 → 05:47:15 | contract + authentication-primitive verification green |
+| sidecar-topology | 05:47:00 → 05:47:41 | image build, isolated start, authenticated container health green |
+| sandbox-topology | 05:47:00 → 05:47:43 | profile build + secret-isolation assertions green |
+
+Green PR-head CI is not a claim about `main` (F-3D-4 remains open; `verify` legs are not
+asserted as locally reproducible branch-protection requirements).
 
 ## 8. Findings
 
