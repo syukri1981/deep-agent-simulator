@@ -210,7 +210,7 @@ export function ContextsConsole({ workspace, meetings }: { workspace: Workspace;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "radof-shared-context.md";
+    link.download = "kirin-shared-context.md";
     link.click();
     URL.revokeObjectURL(url);
   }

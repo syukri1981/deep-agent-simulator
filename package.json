@@ -1,5 +1,5 @@
 {
-  "name": "ratih",
+  "name": "kirin",
   "private": true,
   "scripts": {
     "dev": "next dev --port 3000",
@@ -11,9 +11,9 @@
     "qa:seed-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-seed-tool-request.mjs",
     "qa:sidecar-probe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-sidecar-probe.mjs",
     "qa:show-tool-request": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/qa-show-tool-request.mjs",
-    "radof-tool": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/radof-tool.mjs",
-    "mcp:stdio": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp.mjs",
-    "mcp:token": "node --conditions=react-server --loader ./scripts/radof-mcp-loader.mjs scripts/radof-mcp-token.mjs",
+    "kirin-tool": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --import ./scripts/register-app-loader.mjs scripts/kirin-tool.mjs",
+    "mcp:stdio": "node --conditions=react-server --loader ./scripts/kirin-mcp-loader.mjs scripts/kirin-mcp.mjs",
+    "mcp:token": "node --conditions=react-server --loader ./scripts/kirin-mcp-loader.mjs scripts/kirin-mcp-token.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=react-server --import ./scripts/register-app-loader.mjs --test --test-concurrency=2 tests/*.test.mjs",

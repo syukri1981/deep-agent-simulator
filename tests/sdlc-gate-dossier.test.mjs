@@ -11,7 +11,7 @@ const snapshot = {
   reports: [{ id: 1, kind: "report", source: "local", sourceLabel: "SDLC artifact", authorId: 1, createdAt: "2026-12-02T11:00:00.000Z" }],
   verification: [{
     configured: true, linkId: 1, targetRef: "t", targetName: "T", verdict: "failed",
-    verdictMethod: "radof-verification.v1", evidenceDigest: "b".repeat(64), fetchedAt: "2026-12-02T11:00:00.000Z",
+    verdictMethod: "kirin-verification.v1", evidenceDigest: "b".repeat(64), fetchedAt: "2026-12-02T11:00:00.000Z",
     snapshotId: 1, truncated: false,
     runs: [{ runRef: "r", workflowRef: "w", executor: "playwright", runVerdict: "failed", statusCounts: { ...counts, passed: 0, failed: 1 }, startedAt: null, finishedAt: null }],
   }],

@@ -502,7 +502,7 @@ function createRoom(
     scene.add(group);
   }
 
-  // Signed-in employee and RATIH orchestrator identity remain visible and independent from fairy visuals.
+  // Signed-in employee and KIRIN orchestrator identity remain visible and independent from fairy visuals.
   const humanGroup = new THREE.Group();
   scene.add(humanGroup);
   const humanAppearance: AvatarAgent = {
@@ -529,7 +529,7 @@ function createRoom(
   orchestratorGroup.scale.setScalar(0.68);
   orchestratorGroup.position.set(1.85, 0, -0.15);
   orchestratorGroup.rotation.y = Math.PI;
-  const orchestratorLabel = createLabel(`${orchestrator.name.split(" ")[0]} · RATIH`, "#ffffff");
+  const orchestratorLabel = createLabel(`${orchestrator.name.split(" ")[0]} · KIRIN`, "#ffffff");
   orchestratorLabel.position.set(1.85, 1.68, -0.15);
   scene.add(orchestratorLabel);
 

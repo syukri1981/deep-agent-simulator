@@ -6,6 +6,6 @@ try {
   const { startMcpStdioFromEnvironment } = await import("@/lib/tooling/mcp-stdio");
   await startMcpStdioFromEnvironment();
 } catch {
-  process.stderr.write("RADOF-Ai MCP stdio server could not start. Check MCP_AUTH_SECRET, MCP_AGENT_TOKEN, the database and the selected bot.\n");
+  process.stderr.write("KIRIN MCP stdio server could not start. Check MCP_AUTH_SECRET, MCP_AGENT_TOKEN, the database and the selected bot.\n");
   process.exitCode = 1;
 }

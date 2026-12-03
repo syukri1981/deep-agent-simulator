@@ -34,7 +34,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
       await db.insert(schema.projects).values({ id: 1, code: "PROMO", name: "Promo", startDate: "2026-01-01", dueDate: "2027-01-01" });
       await db.insert(schema.agentCostPostings).values([
         {
-          postingKey: "call-1:ratih-obs-estimate.v1:p1",
+          postingKey: "call-1:kirin-obs-estimate.v1:p1",
           entryKind: "cost",
           callId: "call-1",
           projectId: 1,
@@ -42,11 +42,11 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
           modelId: "gpt-test",
           pricingId: 1,
           amountMinor: 42_000,
-          method: "ratih-obs-estimate.v1",
+          method: "kirin-obs-estimate.v1",
           confidence: "provider-usage-staff-pricing",
         },
         {
-          postingKey: "call-scopedless:ratih-obs-estimate.v1:p1",
+          postingKey: "call-scopedless:kirin-obs-estimate.v1:p1",
           entryKind: "cost",
           callId: "call-scopedless",
           projectId: null,
@@ -54,7 +54,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
           modelId: "gpt-test",
           pricingId: 1,
           amountMinor: 7_000,
-          method: "ratih-obs-estimate.v1",
+          method: "kirin-obs-estimate.v1",
           confidence: "provider-usage-staff-pricing",
         },
       ]);
@@ -63,7 +63,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
         await withEnv(COST_OFF, async () => {
           const spy = appendOnlySpy(db);
           const result = await promote.promoteCostPosting(spy.db, {
-            postingKey: "call-1:ratih-obs-estimate.v1:p1",
+            postingKey: "call-1:kirin-obs-estimate.v1:p1",
             actorName: "CEO",
             financeWriteAllowed: true,
           });
@@ -76,7 +76,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
       await withEnv(COST_ON, async () => {
         await t.test("first promotion writes exactly one finance row and one marker (D-E8)", async () => {
           const result = await promote.promoteCostPosting(db, {
-            postingKey: "call-1:ratih-obs-estimate.v1:p1",
+            postingKey: "call-1:kirin-obs-estimate.v1:p1",
             actorName: "CEO",
             actorId: null,
             financeWriteAllowed: true,
@@ -88,16 +88,16 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
           assert.equal(entries[0].projectId, 1);
           assert.equal(entries[0].amountMinor, 42_000);
           assert.equal(entries[0].createdByName, "CEO");
-          assert.match(entries[0].description, /call-1:ratih-obs-estimate\.v1:p1/);
+          assert.match(entries[0].description, /call-1:kirin-obs-estimate\.v1:p1/);
 
           const markers = await db.select().from(schema.agentCostPostings).where(eq(schema.agentCostPostings.entryKind, "promotion"));
           assert.equal(markers.length, 1);
-          assert.equal(markers[0].promotesPostingKey, "call-1:ratih-obs-estimate.v1:p1");
+          assert.equal(markers[0].promotesPostingKey, "call-1:kirin-obs-estimate.v1:p1");
           assert.equal(markers[0].amountMinor, null, "promotion markers carry no amount");
-          assert.equal(markers[0].method, "ratih-promotion.v1");
+          assert.equal(markers[0].method, "kirin-promotion.v1");
 
           // The source cost row is untouched — append, never a revision.
-          const [costRow] = await db.select().from(schema.agentCostPostings).where(eq(schema.agentCostPostings.postingKey, "call-1:ratih-obs-estimate.v1:p1"));
+          const [costRow] = await db.select().from(schema.agentCostPostings).where(eq(schema.agentCostPostings.postingKey, "call-1:kirin-obs-estimate.v1:p1"));
           assert.equal(costRow.amountMinor, 42_000);
           assert.equal(costRow.entryKind, "cost");
 
@@ -108,7 +108,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
 
         await t.test("repeat promotion ⇒ already_promoted, still exactly one pair (§8.5 row 3)", async () => {
           const again = await promote.promoteCostPosting(db, {
-            postingKey: "call-1:ratih-obs-estimate.v1:p1",
+            postingKey: "call-1:kirin-obs-estimate.v1:p1",
             actorName: "CEO",
             financeWriteAllowed: true,
           });
@@ -129,7 +129,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
 
           // D-E3: no project scope ⇒ refuse (finance_entries.project_id is NOT NULL).
           const unscoped = await promote.promoteCostPosting(db, {
-            postingKey: "call-scopedless:ratih-obs-estimate.v1:p1",
+            postingKey: "call-scopedless:kirin-obs-estimate.v1:p1",
             actorName: "CEO",
             financeWriteAllowed: true,
           });
@@ -137,7 +137,7 @@ test("promotion into finance_entries is idempotent and finance-gated", async (t)
 
           // D-E9 defence in depth: even a valid posting refuses without the caller's gate.
           const forbidden = await promote.promoteCostPosting(db, {
-            postingKey: "call-1:ratih-obs-estimate.v1:p1",
+            postingKey: "call-1:kirin-obs-estimate.v1:p1",
             actorName: "CEO",
             financeWriteAllowed: false,
           });

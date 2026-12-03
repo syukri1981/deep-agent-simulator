@@ -1,5 +1,5 @@
 /**
- * `source.ts` — the `VerificationSource` port, in RADOF's vocabulary.
+ * `source.ts` — the `VerificationSource` port, in KIRIN's vocabulary.
  *
  * It knows the word "snapshot", not the word "rasq". The zod schema below is
  * the contract shape v1: whatever the adapter returns is validated against it
@@ -70,7 +70,7 @@ export const TruncatedSchema = z.object({
 });
 
 export const VerificationSnapshotSchema = z.object({
-  contractVersion: z.literal("radof-verification.v1"),
+  contractVersion: z.literal("kirin-verification.v1"),
   fetchedAt: z.string().datetime({ offset: true }),
   source: VerificationSourceRefSchema,
   target: VerificationTargetSchema,

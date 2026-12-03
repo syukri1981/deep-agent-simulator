@@ -34,18 +34,18 @@ export type PhaseReviewerRole = (typeof PHASE_REVIEWER_ROLES)[number];
  */
 export const PHASE_REVIEWER_MATCHERS: Record<PhaseReviewerRole, { skillSlug: string; name: string; remit: string }> = {
   architecture: {
-    skillSlug: "ratih-delivery-architecture-and-threat-modelling",
-    name: "RATIH Delivery Architecture Manager",
+    skillSlug: "kirin-delivery-architecture-and-threat-modelling",
+    name: "KIRIN Delivery Architecture Manager",
     remit: "Architecture and threat modelling — requirements-to-design traceability, interfaces, data flow, quality attributes and unresolved risks.",
   },
   devsecops: {
-    skillSlug: "ratih-delivery-secure-delivery-and-operations",
-    name: "RATIH Delivery DevSecOps Manager",
+    skillSlug: "kirin-delivery-secure-delivery-and-operations",
+    name: "KIRIN Delivery DevSecOps Manager",
     remit: "Secure delivery and operations — pipeline, secret handling, dependency and infrastructure scanning, release and rollback readiness.",
   },
   sqa: {
-    skillSlug: "ratih-delivery-risk-based-test-automation",
-    name: "RATIH Delivery SQA Manager",
+    skillSlug: "kirin-delivery-risk-based-test-automation",
+    name: "KIRIN Delivery SQA Manager",
     remit: "Risk-based test automation — traceability, deterministic coverage, defect triage, and what the evidence actually proves.",
   },
 };

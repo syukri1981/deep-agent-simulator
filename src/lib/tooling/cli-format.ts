@@ -26,7 +26,7 @@ export const MAX_IDENTITY_CHARS = 200;
 export const CLI_MASK = "[masked]";
 
 export const CLI_USAGE =
-  "Usage: radof-tool <health | tools list | requests list | request show <id> | audit show <id>> [--json] [--limit N]";
+  "Usage: kirin-tool <health | tools list | requests list | request show <id> | audit show <id>> [--json] [--limit N]";
 export const CLI_DISABLED_MESSAGE = "Tool harness disabled.";
 export const CLI_INTERNAL_MESSAGE = "The command failed. Nothing was changed.";
 export const CLI_NOT_FOUND_MESSAGE = "No tool request with that id.";

@@ -25,7 +25,7 @@ export async function withEnv(overrides, run) {
   }
 }
 
-export async function withTempDir(run, prefix = "radof-phase0-test-") {
+export async function withTempDir(run, prefix = "kirin-phase0-test-") {
   const root = await mkdtemp(path.join(tmpdir(), prefix));
   try {
     return await run(root);
@@ -39,10 +39,10 @@ export async function withTempDir(run, prefix = "radof-phase0-test-") {
  * app loader and a database connection before the first assertion runs. A flat 30 s budget on a
  * 2-core runner is decided by machine contention rather than by the code under test, so it is
  * scaled from the environment: identical to the old constant locally, 4× under CI, and
- * overridable with RADOF_TEST_TIMEOUT_FACTOR on deliberately slow hosts.
+ * overridable with KIRIN_TEST_TIMEOUT_FACTOR on deliberately slow hosts.
  */
 export function spawnTestTimeout(baseMs = 30_000) {
-  const raw = process.env.RADOF_TEST_TIMEOUT_FACTOR;
+  const raw = process.env.KIRIN_TEST_TIMEOUT_FACTOR;
   const factor = raw === undefined ? (process.env.CI ? 4 : 1) : Number(raw);
   return Math.round(baseMs * (Number.isFinite(factor) && factor > 0 ? factor : 1));
 }
@@ -63,10 +63,10 @@ export function spawnTestTimeout(baseMs = 30_000) {
  * block, which removes one `npm` + drizzle-kit spawn from every test file. That spawn competing for
  * CPU on CI is what starved the async-restart claim race past its timeout.
  *
- * `RADOF_SCRATCH_TEMPLATE` may point at an already-migrated SQLite file (CI builds one per job).
+ * `KIRIN_SCRATCH_TEMPLATE` may point at an already-migrated SQLite file (CI builds one per job).
  * When it is absent the template is migrated once, lazily, per process.
  */
-const TEMPLATE_ENV = "RADOF_SCRATCH_TEMPLATE";
+const TEMPLATE_ENV = "KIRIN_SCRATCH_TEMPLATE";
 
 const cleanMigrationEnv = () => {
   const env = { ...process.env };
@@ -100,7 +100,7 @@ async function migrateFreshTemplate(targetFile) {
 }
 
 async function createProcessDatabase() {
-  const root = await mkdtemp(path.join(tmpdir(), "radof-phase0-procdb-"));
+  const root = await mkdtemp(path.join(tmpdir(), "kirin-phase0-procdb-"));
   const file = path.join(root, "scratch.db");
   const provided = process.env[TEMPLATE_ENV];
   if (provided) {
@@ -155,5 +155,5 @@ export async function withScratchDatabase(run) {
         schema,
       });
     });
-  }, "radof-phase0-db-");
+  }, "kirin-phase0-db-");
 }

@@ -28,7 +28,7 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   langOverride: "auto",
 };
 
-export const VOICE_STORAGE_KEY = "radof.employee-chat.voice.v1";
+export const VOICE_STORAGE_KEY = "kirin.employee-chat.voice.v1";
 
 /** Replies longer than this are not read aloud (the on-screen text is always complete). */
 export const SPEECH_REPLY_MAX_CHARS = 600;

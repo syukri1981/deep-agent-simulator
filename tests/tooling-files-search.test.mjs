@@ -36,7 +36,7 @@ async function expectInvalid(promise) {
 }
 
 async function withToolspace(run) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "radof-files-search-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "kirin-files-search-"));
   try {
     await withEnv({ TOOL_FILES_ENABLED: "1", TOOLSPACE_ROOT: root }, () => run(root));
   } finally {
@@ -95,7 +95,7 @@ test("AC-A3 files.glob and files.grep skip symlinks and reserved locations", asy
     await mkdir(path.join(root, ".tooling-locks"));
     await writeFile(path.join(root, ".tooling-locks", "x.lock"), "hello lock\n");
     await symlink(path.join(root, "docs", "a.md"), path.join(root, "link.md"));
-    const outside = await mkdtemp(path.join(os.tmpdir(), "radof-outside-"));
+    const outside = await mkdtemp(path.join(os.tmpdir(), "kirin-outside-"));
     try {
       await writeFile(path.join(outside, "secret.txt"), "hello secret\n");
       await symlink(path.join(outside, "secret.txt"), path.join(root, "escape.md"));
@@ -300,7 +300,7 @@ test("AC-A8 all four tools refuse traversal, absolute, reserved and symlinked pa
         runTool("files.edit", { path: bad, oldText: "a", newText: "b", expectedHash: "0".repeat(64) }, root),
       );
     }
-    const outside = await mkdtemp(path.join(os.tmpdir(), "radof-outside-"));
+    const outside = await mkdtemp(path.join(os.tmpdir(), "kirin-outside-"));
     try {
       await writeFile(path.join(outside, "secret.txt"), "secret\n");
       await symlink(outside, path.join(root, "linkdir"));
@@ -312,7 +312,7 @@ test("AC-A8 all four tools refuse traversal, absolute, reserved and symlinked pa
 });
 
 test("AC-A9 all four tools are denied when TOOL_FILES_ENABLED is not exactly 1", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "radof-files-gate-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "kirin-files-gate-"));
   try {
     await writeFile(path.join(root, "ok.txt"), "ok\n");
     for (const value of [undefined, "0", "true", ""]) {

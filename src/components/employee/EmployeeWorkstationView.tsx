@@ -231,7 +231,7 @@ export default function EmployeeWorkstationView({
           <span className="grid size-9 place-items-center rounded-xl bg-mint-400 font-display text-sm font-extrabold text-on-accent" aria-hidden="true">R</span>
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[13px] font-bold text-ink">
-              RADOF-Ai
+              KIRIN
               <span className="rounded-full bg-mint-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-mint-800">{smartMode ? "Smart workstation" : "Employee view"}</span>
             </p>
             <p className="font-mono text-[11px] text-ink-3">{workspaceLabel}</p>

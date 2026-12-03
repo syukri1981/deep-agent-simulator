@@ -17,7 +17,7 @@ import { emitCostAuditEvent } from "./audit";
  * pair. Never an UPDATE/DELETE — the promotion is an append, not a revision.
  */
 
-export const PROMOTION_METHOD = "ratih-promotion.v1";
+export const PROMOTION_METHOD = "kirin-promotion.v1";
 
 type DbLike = Pick<typeof defaultDb, "select" | "insert" | "transaction">;
 

@@ -15,7 +15,7 @@ export type Criterion = PhaseCriterion & {
   reviewFocus: string;
 };
 
-export const GATE_CRITERIA_METHOD = "ratih-phase-gate-criteria.v1";
+export const GATE_CRITERIA_METHOD = "kirin-phase-gate-criteria.v1";
 
 export const GATE_CRITERIA: readonly Criterion[] = SDLC_PHASES.flatMap((phase) =>
   phase.criteria.map((criterion) => ({

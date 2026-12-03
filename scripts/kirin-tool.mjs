@@ -1,5 +1,5 @@
 /**
- * `radof-tool` — the read-only operator CLI (PR D).
+ * `kirin-tool` — the read-only operator CLI (PR D).
  *
  * It inspects the existing tool harness: which tools are registered and what policy says about
  * them, which requests are waiting for a human, one request's bounded projection, and one
@@ -13,11 +13,11 @@
  *
  * Usage (through the app loader, because `@/` and `server-only` need it):
  *
- *   npm run radof-tool -- health --json
- *   npm run radof-tool -- tools list
- *   npm run radof-tool -- requests list --limit 5
- *   npm run radof-tool -- request show <requestId> --json
- *   npm run radof-tool -- audit show <requestId>
+ *   npm run kirin-tool -- health --json
+ *   npm run kirin-tool -- tools list
+ *   npm run kirin-tool -- requests list --limit 5
+ *   npm run kirin-tool -- request show <requestId> --json
+ *   npm run kirin-tool -- audit show <requestId>
  *
  * Exit codes: 0 ok, 2 usage, 3 not configured, 4 not found, 1 internal. `health` always exits 0.
  */

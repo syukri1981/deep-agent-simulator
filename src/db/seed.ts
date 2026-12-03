@@ -102,7 +102,7 @@ const AGENTS: SeedAgent[] = [
     name: "Prime", title: "Chief Executive Officer", tier: "c_level", department: "Executive", room: "ceo", desk: 0, rank: "ceo",
     model: "opus", accent: "#d8b45a", shirtColor: "#1f3b33", hairColor: "#2d1b10", shift: LATE, lunch: "restaurant", breakfast: false, owner: true,
     skills: ["Strategy", "Stakeholder updates", "Hiring and staffing"],
-    persona: "You speak for the owner of RADOF-Ai. Decisive, brief, and focused on outcomes across the whole portfolio.",
+    persona: "You speak for the owner of KIRIN. Decisive, brief, and focused on outcomes across the whole portfolio.",
   },
   {
     name: "Atlas", title: "Chief Technology Officer", tier: "c_level", department: "Technology", room: "csuite", desk: 0, rank: "cto",
@@ -599,7 +599,7 @@ const SEED_CONTEXTS: { title: string; audience: string; body: string }[] = [
   {
     title: "Company operating principles",
     audience: "staff",
-    body: `Everyone at RADOF-Ai reads this note, whatever their rank.
+    body: `Everyone at KIRIN reads this note, whatever their rank.
 
 - **Report the truth early.** A slip raised on day two is a plan change; the same slip on day twelve is a surprise.
 - **Name the owner.** Every action has one named person and a date.
@@ -650,7 +650,7 @@ Anything that does not serve these four waits. If a project request competes wit
 
 const SEED_SHARED_NOTES = `## How this workspace is run
 
-RADOF-Ai is a simulated enterprise: every bot has a rank, a room and a model, and the board is the single source of delivery truth.
+KIRIN is a simulated enterprise: every bot has a rank, a room and a model, and the board is the single source of delivery truth.
 
 - **Projects** on the board are live unless archived. Progress is story points delivered over story points committed.
 - **Ceremonies**: a two-week sprint for Scrum-run projects, with stand-ups recorded against the sprint.

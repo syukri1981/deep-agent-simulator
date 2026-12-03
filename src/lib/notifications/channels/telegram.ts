@@ -76,7 +76,7 @@ export async function send(
     parse_mode: "Markdown",
   };
   if (message.href) {
-    payload.text += `\n\n[Open in RADOF-Ai](${message.href})`;
+    payload.text += `\n\n[Open in KIRIN](${message.href})`;
   }
   const kb = keyboard(message);
   if (kb) payload.reply_markup = kb;
@@ -151,8 +151,8 @@ export function redactTelegramError(message: string): string {
 const TELEGRAM_BOT_INFO = {
   id: 0,
   is_bot: true,
-  first_name: "RADOF-Ai",
-  username: "radof_ai_bot",
+  first_name: "KIRIN",
+  username: "kirin_ai_bot",
   can_join_groups: false,
   can_read_all_group_messages: false,
   supports_guest_queries: false,

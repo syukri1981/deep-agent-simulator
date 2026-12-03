@@ -62,7 +62,7 @@ async function seedProject(db, schema, { projectId, verdict, now }) {
   await db.insert(schema.verificationSnapshots).values({
     id: projectId, linkId: projectId, fetchedAt: new Date(now.getTime() - 30_000),
     targetRef: `target-${projectId}`, targetName: "Target", verdict,
-    verdictMethod: "radof-verification.v1", evidenceDigest: "b".repeat(64),
+    verdictMethod: "kirin-verification.v1", evidenceDigest: "b".repeat(64),
   });
   await db.insert(schema.verificationSnapshotRuns).values({
     snapshotId: projectId, runRef: `run-${projectId}`, workflowRef: "wf", executor: "playwright",

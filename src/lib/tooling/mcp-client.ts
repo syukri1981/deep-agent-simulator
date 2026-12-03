@@ -29,7 +29,7 @@ export async function connectInProcessMcpClient(input: {
   const server = createRadofMcpServer(async () => access);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({
-    name: `radof-bot-${input.principal.agentId ?? "system"}`,
+    name: `kirin-bot-${input.principal.agentId ?? "system"}`,
     version: "1.0.0",
   }, { capabilities: {} });
 

@@ -1,5 +1,5 @@
 /**
- * The five key project management styles RADOF-Ai simulates.
+ * The five key project management styles KIRIN simulates.
  *
  * Every project still carries the same seven SDLC phases (see `src/lib/sdlc.ts`).
  * The style is an overlay: it says how those phases are grouped into stages, which

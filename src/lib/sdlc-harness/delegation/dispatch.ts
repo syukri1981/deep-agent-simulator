@@ -428,7 +428,7 @@ async function runChild(params: {
       model,
       system: SYSTEM_PROMPT,
       turns,
-      sessionId: `radof-delegation-${child.agentId}-${startedAt}`,
+      sessionId: `kirin-delegation-${child.agentId}-${startedAt}`,
       actorId: child.agentId,
       actorName: child.name,
       workflow,

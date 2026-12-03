@@ -1,7 +1,7 @@
 /**
- * Port types for the RADOF-Ai × RASQ-Ai verification contract (v1).
+ * Port types for the KIRIN × RASQ-Ai verification contract (v1).
  *
- * This file speaks RADOF's domain language: snapshot, execution, target, verdict.
+ * This file speaks KIRIN's domain language: snapshot, execution, target, verdict.
  * It knows nothing about RASQ-Ai — no URLs, no RASQ status strings, no RASQ
  * payload shapes. Zero imports by design: it is pure TypeScript so a reviewer
  * can confirm the domain boundary by inspection.

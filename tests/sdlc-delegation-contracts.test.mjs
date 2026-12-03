@@ -132,20 +132,20 @@ test("the child tool principal is exactly the unchanged orchestrator shape", () 
     agentId: 7,
     requestId: "req-1234567890",
     correlationId: "corr-1234567890",
-    toolRoot: "/srv/ratih/toolspace",
+    toolRoot: "/srv/kirin/toolspace",
   });
   assert.deepEqual(context, {
     principal: { agentId: 7, source: "ai" },
     requestId: "req-1234567890",
     correlationId: "corr-1234567890",
-    toolRoot: "/srv/ratih/toolspace",
+    toolRoot: "/srv/kirin/toolspace",
   });
   const controller = new AbortController();
   const withSignal = delegationToolContext({
     agentId: 7,
     requestId: "req-1",
     correlationId: "corr-1",
-    toolRoot: "/srv/ratih/toolspace",
+    toolRoot: "/srv/kirin/toolspace",
     signal: controller.signal,
   });
   assert.equal(withSignal.signal, controller.signal);

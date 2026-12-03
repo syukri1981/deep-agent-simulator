@@ -23,7 +23,7 @@ export const PRIMARY_SLOTS: Record<Provider, string[]> = {
   opencode_payg: ["OPENCODE_PAYG_API_KEY", "OPENCODE_API_KEY"],
 };
 
-export const DEFAULT_USER_AGENT = "radof-ai/1.0";
+export const DEFAULT_USER_AGENT = "kirin/1.0";
 
 /** True when a persisted model slot belongs to its provider. Names stay in server modules. */
 export function isValidKeySlot(provider: Provider, slot: string | null | undefined): boolean {

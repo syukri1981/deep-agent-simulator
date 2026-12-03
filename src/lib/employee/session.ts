@@ -9,7 +9,7 @@ import { constantTimeTextEqual } from "@/lib/constant-time";
 import { ensureSeed } from "@/db/seed";
 import { isEmployeeViewEnabled } from "./flags";
 
-export const EMPLOYEE_SESSION_COOKIE = "radof-employee-session";
+export const EMPLOYEE_SESSION_COOKIE = "kirin-employee-session";
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 /** uuid v4, lowercase — the only accepted shape for an employee id everywhere. */
 export const EMPLOYEE_ID_PATTERN =

@@ -25,7 +25,7 @@ test("append-only decision and risk ledgers enforce expiry, revocation, and exac
       const now = new Date("2026-12-02T12:00:00Z");
       const evaluation = {
         phase: "planning", gatePhase: true, eligible: false, findings: [], blocking: [],
-        evaluatedAt: now.toISOString(), evidenceDigest: digest, method: "ratih-phase-gate-criteria.v1",
+        evaluatedAt: now.toISOString(), evidenceDigest: digest, method: "kirin-phase-gate-criteria.v1",
       };
       const approved = await ledger.appendGateDecision(db, {
         projectId: 1, phase: "planning", decision: "approved", evidenceDigest: digest,
@@ -201,7 +201,7 @@ test("ledger rejects non-canonical decisions and exports the scope bound", async
         phase: "planning",
         decision: "pending",
         evidenceDigest: "a".repeat(64),
-        criteriaMethod: "ratih-phase-gate-criteria.v1",
+        criteriaMethod: "kirin-phase-gate-criteria.v1",
         evaluationJson: {},
         reviewerAgentId: null,
         reviewerName: null,

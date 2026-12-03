@@ -77,7 +77,7 @@ export function validateHeaders(input: unknown): string | null {
       if (name === "x-api-key" || name === "x-goog-api-key" || name === "authorization") {
         return `${name} is set from the API key slot and cannot be overridden.`;
       }
-      return `${name} is managed by RADOF-Ai and cannot be overridden.`;
+      return `${name} is managed by KIRIN and cannot be overridden.`;
     }
     if (seen.has(name)) return `${name} is listed twice.`;
     seen.add(name);

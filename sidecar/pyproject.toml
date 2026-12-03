@@ -3,9 +3,9 @@ requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ratih-deepagent-sidecar"
+name = "kirin-deepagent-sidecar"
 version = "0.1.0"
-description = "RATIH Phase 1B constrained Python DeepAgents sidecar (no-op foundation)"
+description = "KIRIN Phase 1B constrained Python DeepAgents sidecar (no-op foundation)"
 requires-python = ">=3.12,<3.13"
 license = { text = "MIT" }
 dependencies = [

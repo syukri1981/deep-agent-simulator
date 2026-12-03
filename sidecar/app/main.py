@@ -53,7 +53,7 @@ def create_app(config: Config | None = None, *, config_error: str | None = None)
         config, config_error = _config_or_fail_closed()
 
     app = FastAPI(
-        title="RATIH DeepAgent Sidecar",
+        title="KIRIN DeepAgent Sidecar",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,

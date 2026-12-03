@@ -18,7 +18,7 @@ import {
 import { constantTimeTextEqual } from "./password";
 import { createGuestGrant, hasGuestGrantSigningKey, parseGuestGrant, verifyGuestGrant } from "./guest-grant";
 
-export const GUEST_GRANT_COOKIE = "radof-guest";
+export const GUEST_GRANT_COOKIE = "kirin-guest";
 export const GUEST_GRANT_TTL_MS = 4 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS_PER_WINDOW = 10;

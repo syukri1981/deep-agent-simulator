@@ -43,7 +43,7 @@ export default function EmployeeFallbackTaskList({ tasks }: { tasks: FallbackTas
   if (!items.length) return null;
   return (
     <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5" aria-labelledby="fallback-work-heading">
-      <div className="flex items-center gap-2"><CircleDot size={15} className="text-amber-800" /><h2 id="fallback-work-heading" className="text-[12px] font-bold text-ink">Manager handoffs · RATIH local fallback</h2></div>
+      <div className="flex items-center gap-2"><CircleDot size={15} className="text-amber-800" /><h2 id="fallback-work-heading" className="text-[12px] font-bold text-ink">Manager handoffs · KIRIN local fallback</h2></div>
       <p className="mt-1 text-[10px] leading-relaxed text-ink-3">Manual team assignments while Agent Swarm is unavailable or dispatch is disabled. These are not executed by an AI worker.</p>
       <ul className="mt-3 space-y-2">
         {items.map((task) => (

@@ -12,7 +12,7 @@ import {
 import { hashPassword } from "./password";
 
 export const LEGACY_OPERATOR_IDENTITY_KEY = "operator_identity";
-export const DEFAULT_ENTERPRISE_NAME = "RADOF-Ai";
+export const DEFAULT_ENTERPRISE_NAME = "KIRIN";
 export const DEFAULT_WORKSPACE_USERNAME = "operator";
 export const AUTH_CONFIGURATION_ERROR = "Workspace sign-in is unavailable because the owner-CEO operator setup is inconsistent.";
 export const WORKSPACE_INITIAL_PASSWORD_ERROR =

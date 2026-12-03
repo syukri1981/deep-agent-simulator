@@ -73,14 +73,14 @@ test("frozen registry retains the exact 21-tool manifest and safety metadata", a
 });
 
 test("MCP loader resolves the same nested imports and src/db/index.ts", () => {
-  const env = { ...process.env, DATABASE_URL: "file:/tmp/radof-loader-probe.db" };
+  const env = { ...process.env, DATABASE_URL: "file:/tmp/kirin-loader-probe.db" };
   delete env.TURSO_DATABASE_URL;
   delete env.TURSO_AUTH_TOKEN;
   delete env.DATABASE_AUTH_TOKEN;
   const child = spawnSync(process.execPath, [
     "--conditions=react-server",
     "--loader",
-    "./scripts/radof-mcp-loader.mjs",
+    "./scripts/kirin-mcp-loader.mjs",
     "--input-type=module",
     "--eval",
     probe,

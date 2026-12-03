@@ -103,7 +103,7 @@ function createBrowseTool(dependencies?: HttpEgressDependencies): RegisteredTool
       return withEgressGuard(approvedUrl, {
         method: "GET",
         headers: {
-          "user-agent": "radof-ai-ceo-browser/1.0",
+          "user-agent": "kirin-ceo-browser/1.0",
           accept: "text/html,text/plain,application/json",
         },
         timeoutMs,

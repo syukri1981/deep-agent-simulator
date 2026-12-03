@@ -15,7 +15,7 @@ import { ensureSeed } from "@/db/seed";
 import type { InboxFilter, NotificationCategory, NotificationDTO } from "./types";
 import { NOTIFICATION_CATEGORIES } from "./types";
 
-export const INBOX_AGENT_COOKIE = "radof-inbox-bot";
+export const INBOX_AGENT_COOKIE = "kirin-inbox-bot";
 
 /** How many rows "mark all read" may touch in one call. */
 export const MARK_ALL_LIMIT = 200;

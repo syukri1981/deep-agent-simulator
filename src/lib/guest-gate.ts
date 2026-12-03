@@ -107,5 +107,5 @@ export function formatGuestAddress(name: unknown, gender: unknown): string {
 /** Deterministic local greeting text, based on server-saved visitor data and server time. */
 export function guestGreeting(name: unknown, gender: unknown, hour: number): string {
   const timeGreeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  return `${timeGreeting}, ${formatGuestAddress(name, gender)}. Welcome to the RADOF-Ai office. I will guide you through the workspace.`;
+  return `${timeGreeting}, ${formatGuestAddress(name, gender)}. Welcome to the KIRIN office. I will guide you through the workspace.`;
 }

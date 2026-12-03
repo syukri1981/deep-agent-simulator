@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     return new Response(csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="radof-audit-${stamp}.csv"`,
+        "content-disposition": `attachment; filename="kirin-audit-${stamp}.csv"`,
         "cache-control": "no-store",
       },
     });

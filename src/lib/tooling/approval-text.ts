@@ -36,7 +36,7 @@ export function telegramApprovalText(input: {
     `Expires: ${input.expiresAt.toISOString()}`,
     "",
     "Nothing runs until you press a button. Approve only if you expected this request.",
-    input.reviewUrl ? `Review in RADOF-Ai: ${input.reviewUrl}` : "Review it on the Tool approvals page in RADOF-Ai.",
+    input.reviewUrl ? `Review in KIRIN: ${input.reviewUrl}` : "Review it on the Tool approvals page in KIRIN.",
   ];
   return lines.join("\n").slice(0, TELEGRAM_APPROVAL_TEXT_MAX);
 }

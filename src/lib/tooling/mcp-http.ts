@@ -17,7 +17,7 @@ function authFailure(reason: "not_configured" | "unauthorized"): Response {
     status: 401,
     headers: {
       "Cache-Control": "no-store",
-      "WWW-Authenticate": 'Bearer realm="radof-mcp"',
+      "WWW-Authenticate": 'Bearer realm="kirin-mcp"',
     },
   });
 }

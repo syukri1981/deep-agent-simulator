@@ -19,22 +19,22 @@ class SwarmSQLTest(unittest.TestCase):
         db = database()
         db.executescript(SQL)
         ids = db.execute('SELECT id, name FROM agents ORDER BY name').fetchall()
-        db.execute("UPDATE agents SET accent='#123456' WHERE name='RATIH Delivery CTO'")
+        db.execute("UPDATE agents SET accent='#123456' WHERE name='KIRIN Delivery CTO'")
         db.execute("INSERT INTO skills(name) VALUES ('Unrelated')")
-        db.execute("INSERT INTO agent_skills SELECT a.id,s.id FROM agents a, skills s WHERE a.name='RATIH Delivery CTO' AND s.name='Unrelated'")
+        db.execute("INSERT INTO agent_skills SELECT a.id,s.id FROM agents a, skills s WHERE a.name='KIRIN Delivery CTO' AND s.name='Unrelated'")
         db.commit()
         before = db.execute('SELECT id, created_at, updated_at FROM context_documents ORDER BY id').fetchall()
         db.executescript(SQL)
         self.assertEqual(ids, db.execute('SELECT id, name FROM agents ORDER BY name').fetchall())
         self.assertEqual(before, db.execute('SELECT id, created_at, updated_at FROM context_documents ORDER BY id').fetchall())
         self.assertEqual(db.execute('SELECT count(*) FROM agent_skills').fetchone()[0], 17)
-        self.assertEqual(db.execute("SELECT accent FROM agents WHERE name='RATIH Delivery CTO'").fetchone()[0], '#123456')
+        self.assertEqual(db.execute("SELECT accent FROM agents WHERE name='KIRIN Delivery CTO'").fetchone()[0], '#123456')
         self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
         self.assertEqual(db.execute("SELECT count(*) FROM context_documents WHERE audience='manager'").fetchone()[0], 2)
 
     def test_collision_aborts_and_rolls_back(self):
         db = database()
-        db.execute("INSERT INTO agents(name,title,tier,room,persona) VALUES ('RATIH Delivery CTO','Existing','c_level','csuite','unmanaged')")
+        db.execute("INSERT INTO agents(name,title,tier,room,persona) VALUES ('KIRIN Delivery CTO','Existing','c_level','csuite','unmanaged')")
         db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             db.executescript(SQL)
@@ -46,7 +46,7 @@ class SwarmSQLTest(unittest.TestCase):
     def test_duplicate_context_rejected(self):
         db = database()
         db.executescript(SQL)
-        db.execute("INSERT INTO context_documents(title,author_name) VALUES ('RATIH Delivery Swarm — Coordination and Guardrails','RATIH Delivery Swarm SQL')")
+        db.execute("INSERT INTO context_documents(title,author_name) VALUES ('KIRIN Delivery Swarm — Coordination and Guardrails','KIRIN Delivery Swarm SQL')")
         db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             db.executescript(SQL)

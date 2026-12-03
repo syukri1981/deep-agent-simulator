@@ -1,6 +1,6 @@
 ---
 name: Change Request
-description: Propose a change to RATIH (feature, fix, chore, security). Required before any agent or human starts work.
+description: Propose a change to KIRIN (feature, fix, chore, security). Required before any agent or human starts work.
 title: "CR: "
 labels: ["change-request", "triage"]
 body:
@@ -32,7 +32,7 @@ body:
       options:
         - Office / experience (3D office, floorplan, tour, visitors)
         - Agents & chat (roster, personas, skills, sessions, memory, feedback)
-        - Tool harness & approvals (registry, orchestrator, MCP, radof-tool)
+        - Tool harness & approvals (registry, orchestrator, MCP, kirin-tool)
         - Delivery / SDLC (projects, tasks, phases, sprints, management views)
         - Finance (budgets, ledgers, forecast)
         - Audit & telemetry (audit trails, ai_calls, retention)

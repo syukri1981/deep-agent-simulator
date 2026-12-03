@@ -226,7 +226,7 @@ export function GuardPanel({
         ) : (
           <>
             <Bubble>
-              {greeting}, and welcome to RADOF-Ai. I&apos;m {guard.name}. Before I open the door I need to know who you
+              {greeting}, and welcome to KIRIN. I&apos;m {guard.name}. Before I open the door I need to know who you
               are, who you&apos;re here to see and why.
             </Bubble>
 
@@ -374,7 +374,7 @@ export function GuardPanel({
 /* ---------- chat with a bot ---------- */
 
 const SESSION_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
-const SESSION_STORAGE = "radof.session";
+const SESSION_STORAGE = "kirin.session";
 
 function makeSessionId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -427,7 +427,7 @@ function sendChatFeedback(
     });
 }
 
-const CHAT_FEEDBACK_STORAGE = "radof.chat-feedback.v1";
+const CHAT_FEEDBACK_STORAGE = "kirin.chat-feedback.v1";
 const CHAT_FEEDBACK_LIMIT = 200;
 
 function feedbackKey(agentId: number): string {
@@ -1256,7 +1256,7 @@ export function ChatPanel({
           <div>
             <Bubble>
               {visitorName ? `Welcome, ${visitorName.split(" ")[0]}. ` : "Hello. "}
-              I&apos;m {agent.name}, {agent.title} at RADOF-Ai.{" "}
+              I&apos;m {agent.name}, {agent.title} at KIRIN.{" "}
               {agent.tier === "concierge"
                 ? "Ask me about our projects, who to talk to, working hours or where to find things."
                 : "Ask me about my work, my projects or anything else in the office."}

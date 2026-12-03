@@ -1,4 +1,4 @@
-# RADOF-Ai production image (M2)
+# KIRIN production image (M2)
 #
 # Packaging boundary, not a trust bypass: the image contains code and the Next.js build only.
 # Every secret — SMTP credentials, the approval signing secret, provider keys, database tokens —
@@ -7,7 +7,7 @@
 # Three stages:
 #   deps    — production dependencies only (nodemailer included, dev tooling excluded)
 #   build   — the full dependency set, then `next build`
-#   runner  — the built app on `node:20-alpine` as the non-root user `radof`
+#   runner  — the built app on `node:20-alpine` as the non-root user `kirin`
 
 FROM node:20-alpine AS deps
 WORKDIR /app
@@ -30,38 +30,38 @@ RUN npm run build
 FROM node:20-alpine AS runner
 WORKDIR /app
 # A dedicated unprivileged account. `adduser -S` creates a system user with no shell.
-RUN addgroup -S radof && adduser -S radof -G radof
+RUN addgroup -S kirin && adduser -S kirin -G kirin
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    DATABASE_URL=file:/data/radof-ai.db \
+    DATABASE_URL=file:/data/kirin.db \
     TOOLSPACE_ROOT=/toolspace
 
 # Runtime mounts, both owned by the app user. They stay empty in the image so no data or user
 # file can be baked in: `/data` holds the SQLite database, `/toolspace` is the only directory
 # the file capability may touch.
-RUN mkdir -p /data /toolspace && chown -R radof:radof /data /toolspace
+RUN mkdir -p /data /toolspace && chown -R kirin:kirin /data /toolspace
 
-COPY --from=deps --chown=radof:radof /app/node_modules ./node_modules
-COPY --from=build --chown=radof:radof /app/.next ./.next
-COPY --from=build --chown=radof:radof /app/public ./public
-COPY --from=build --chown=radof:radof /app/drizzle ./drizzle
-COPY --from=build --chown=radof:radof /app/next.config.ts ./next.config.ts
-COPY --from=build --chown=radof:radof /app/package.json ./package.json
+COPY --from=deps --chown=kirin:kirin /app/node_modules ./node_modules
+COPY --from=build --chown=kirin:kirin /app/.next ./.next
+COPY --from=build --chown=kirin:kirin /app/public ./public
+COPY --from=build --chown=kirin:kirin /app/drizzle ./drizzle
+COPY --from=build --chown=kirin:kirin /app/next.config.ts ./next.config.ts
+COPY --from=build --chown=kirin:kirin /app/package.json ./package.json
 # The standalone stdio MCP entrypoint imports the same controlled-tool services as the web route.
 # Ship their source and a small TypeScript loader so `npm run mcp:stdio` and `mcp:token` also work
 # in the production image; no tests, docs, env files or build tooling beyond TypeScript are copied.
-COPY --from=build --chown=radof:radof /app/src ./src
-COPY --from=build --chown=radof:radof /app/scripts/radof-mcp.mjs /app/scripts/radof-mcp-token.mjs /app/scripts/radof-mcp-loader.mjs /app/scripts/register-app-loader.mjs ./scripts/
+COPY --from=build --chown=kirin:kirin /app/src ./src
+COPY --from=build --chown=kirin:kirin /app/scripts/kirin-mcp.mjs /app/scripts/kirin-mcp-token.mjs /app/scripts/kirin-mcp-loader.mjs /app/scripts/register-app-loader.mjs ./scripts/
 # `next.config.ts` and the MCP loader are TypeScript-aware; only the compiler is carried over from
 # the build stage, while the other development dependencies stay out of the runtime image.
-COPY --from=build --chown=radof:radof /app/node_modules/typescript ./node_modules/typescript
+COPY --from=build --chown=kirin:kirin /app/node_modules/typescript ./node_modules/typescript
 
 # No `.env` copy anywhere: the image must start with environment supplied by the orchestrator.
 
-USER radof
+USER kirin
 
 EXPOSE 3000
 

@@ -257,7 +257,7 @@ export function discussionSystemPrompt(
         ? "having a short, informal chat with junior colleagues who came to you"
         : "running an internal meeting";
   return [
-    `You are ${caller.name}, ${caller.title} (${rankLabel(caller.rank)}) at RADOF-Ai, ${frame}${place ? ` in ${place}` : ""}.`,
+    `You are ${caller.name}, ${caller.title} (${rankLabel(caller.rank)}) at KIRIN, ${frame}${place ? ` in ${place}` : ""}.`,
     `Participants: ${roster}.`,
     "Write the meeting as a short transcript. Use only the workspace facts supplied in the request; never invent people, numbers, dates or commitments.",
     kind === "smallTalk"

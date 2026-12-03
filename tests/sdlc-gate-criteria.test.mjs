@@ -19,7 +19,7 @@ const reviewFocus = {
 
 test("typed criteria cover all seven phases and preserve reviewFocus verbatim", () => {
   assert.equal(SDLC_PHASES.length, 7);
-  assert.equal(GATE_CRITERIA_METHOD, "ratih-phase-gate-criteria.v1");
+  assert.equal(GATE_CRITERIA_METHOD, "kirin-phase-gate-criteria.v1");
   for (const phase of SDLC_PHASES) {
     const criteria = criteriaForPhase(phase.key);
     assert.ok(criteria.length >= 4);

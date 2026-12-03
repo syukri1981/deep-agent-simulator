@@ -1,11 +1,11 @@
-# Agentic AI Workflow for Change Requests — RATIH
+# Agentic AI Workflow for Change Requests — KIRIN
 
 > How a **new change request (CR)** becomes merged, verified, audited software in this repository — with AI agents doing the reading, building and checking, and humans holding the gates that actually matter.
 
-Status: adopted 2026-11-26 · Owner: PT Radius Data Solusi · Audience: anyone (human or agent) proposing a change to RATIH.
+Status: adopted 2026-11-26 · Owner: PT Radius Data Solusi · Audience: anyone (human or agent) proposing a change to KIRIN.
 In-repository prompt and Change Request artifacts are named per [`docs/document-versioning.md`](document-versioning.md) (UTC `<YYYYMMDDTHHMMSSZ>-<kebab-slug>.md`, never renamed once merged).
 
-This workflow is deliberately shaped like the system it governs. RATIH already knows that *"an AI-shaped action is only safe when identity is server-resolved, risk classes stop at a human, and everything lands on an append-only trail."* A change to RATIH is no different: the executor may be a model, but the merge button belongs to a person.
+This workflow is deliberately shaped like the system it governs. KIRIN already knows that *"an AI-shaped action is only safe when identity is server-resolved, risk classes stop at a human, and everything lands on an append-only trail."* A change to KIRIN is no different: the executor may be a model, but the merge button belongs to a person.
 
 ---
 
@@ -32,7 +32,7 @@ This workflow is deliberately shaped like the system it governs. RATIH already k
 | **Verifier agent** | AI (read-only tools only) | Runs typecheck/lint/build/smoke; posts evidence; may **not** weaken checks |
 | **Reviewer** | **human** | Approves the PR; merges |
 | **Release operator** | **human** | Tags, deploys, flips flags, monitors |
-| **RATIH harness** (optional) | this repo | The execution layer when the CR itself is executed by bots: `/api/mcp`, `npm run mcp:stdio`, `radof-tool`, tool approvals |
+| **KIRIN harness** (optional) | this repo | The execution layer when the CR itself is executed by bots: `/api/mcp`, `npm run mcp:stdio`, `kirin-tool`, tool approvals |
 
 Agents authenticate to nothing by themselves. Where an agent needs a machine identity it uses a **bot-bound MCP token** (`npm run mcp:token -- --agent-id <id>`, scoped, revocable by rotating `MCP_AUTH_SECRET`) or a short-lived CI token — never a staff session, never another person's credentials.
 
@@ -142,7 +142,7 @@ Plus a **domain checklist** (pick the rows that apply):
 
 | Domain touched | Extra verification |
 | --- | --- |
-| Tool harness / registry | Tool still declares risk/approval/timeout/maxResultBytes; deny-list untouched (or plan explicitly amended); `npm run radof-tool -- tools list` renders; idempotency + double-authorize paths reviewed |
+| Tool harness / registry | Tool still declares risk/approval/timeout/maxResultBytes; deny-list untouched (or plan explicitly amended); `npm run kirin-tool -- tools list` renders; idempotency + double-authorize paths reviewed |
 | Approvals / crypto | Secrets ≥ 32 chars enforced; bearer only hashed at rest; decision endpoint still CAS + CSRF; 24 h TTL unchanged |
 | Auth / sessions (`proxy.ts`) | Public-path list diff reviewed line-by-line; `/` and `/login` smoke; `AUTH_DISABLED` paths still confined to demo mode |
 | Schema / migrations | `drizzle-kit generate` output committed; apply + roll-forward on scratch DB; seed/migrate both pass; existing rows backfilled or columns nullable |
@@ -178,14 +178,14 @@ Automatic: secret scan of the diff, deny-listed file globs (`.env*`, `**/secret*
 - Update this workflow, `docs/`, README, `/guide` diagrams if reality drifted.
 - Fold recurring findings into a backlog CR (don't fix silently).
 
-## 5. Running this workflow *on RATIH itself* (dogfooding)
+## 5. Running this workflow *on KIRIN itself* (dogfooding)
 
 The harness is also the execution mechanism, when desired:
 
-| Pipeline step | RATIH primitive |
+| Pipeline step | KIRIN primitive |
 | --- | --- |
 | Machine identity for agents | `npm run mcp:token -- --agent-id <id>` → bearer for `/api/mcp` or `MCP_AGENT_TOKEN` for `mcp:stdio` |
-| Read-only inspection during triage/verify | `npm run radof-tool -- health|tools list|requests list|request show|audit show` |
+| Read-only inspection during triage/verify | `npm run kirin-tool -- health|tools list|requests list|request show|audit show` |
 | Approval-gated execution of CR actions (e.g. posting a deploy note, opening a PR via `cli.run`) | write tools stay `approval required`; a human decides once via `/tool-approvals/[requestId]`, e-mail or Telegram |
 | Evidence trail | the CR maps 1:1 to harness artifacts: request row → decision → `tool_execution_events`; link them in the PR |
 | Change analytics | `/audit` + `/ai-calls` supply cycle-time and failure-mode data for the scorecard in §7 |

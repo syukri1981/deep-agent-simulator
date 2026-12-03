@@ -7,7 +7,7 @@ import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: { default: "RADOF-Ai — Enterprise workspace", template: "%s · RADOF-Ai" },
+  title: { default: "KIRIN — Enterprise workspace", template: "%s · KIRIN" },
   description:
     "A navigable 3D headquarters staffed by AI agents: walk the office, check in visitors, talk to the bots and track the project.",
 };

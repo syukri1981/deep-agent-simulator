@@ -112,7 +112,7 @@ test("idempotent cost ledger and reconciliation sweep", async (t) => {
           assert.equal(posting.entryKind, "cost");
           assert.equal(posting.amountMinor, 4);
           assert.equal(posting.currency, "IDR");
-          assert.equal(posting.method, "ratih-obs-estimate.v1");
+          assert.equal(posting.method, "kirin-obs-estimate.v1");
           assert.equal(posting.confidence, "provider-usage-staff-pricing");
           assert.equal(posting.pricingId, 1);
 

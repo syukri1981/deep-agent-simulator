@@ -29,7 +29,7 @@ import {
 import { RANK_META, RANK_ORDER, rankLabel, type Rank } from "@/lib/hierarchy";
 import { MAX_PROJECTS_PER_STAFF, MIN_PROJECTS_PER_STAFF } from "@/lib/project-policy";
 
-const DEFAULT_USER_AGENT = "radof-ai/1.0";
+const DEFAULT_USER_AGENT = "kirin/1.0";
 const keySlotLabel = (index: number) => index === 0 ? "Primary key" : `Alternate key ${index}`;
 
 const GROUPS: { label: string; tiers: Tier[] }[] = [

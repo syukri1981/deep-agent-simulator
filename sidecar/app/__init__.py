@@ -1,4 +1,4 @@
-"""RATIH Phase 1B constrained sidecar."""
+"""KIRIN Phase 1B constrained sidecar."""
 
 SERVICE_NAME = "deepagent-sidecar"
 SERVICE_VERSION = "0.1.0"

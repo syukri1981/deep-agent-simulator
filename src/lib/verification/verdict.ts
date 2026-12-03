@@ -1,14 +1,14 @@
 /**
- * `verdict.ts` — the RADOF verification method, stated as a contract.
+ * `verdict.ts` — the KIRIN verification method, stated as a contract.
  *
- * Pure: zero imports. Counts and freshness in, a RADOF verdict out. RADOF
+ * Pure: zero imports. Counts and freshness in, a KIRIN verdict out. KIRIN
  * derives its own verdict; it never copies RASQ's overall status.
  *
  * `VERDICT_METHOD` is stored with every snapshot and shown next to every
  * verdict, so an old row can never be silently reinterpreted under a new method.
  */
 
-export const VERDICT_METHOD = "radof-verification.v1";
+export const VERDICT_METHOD = "kirin-verification.v1";
 
 /** Evidence older than this many hours is stale. Default 14 days (336h). */
 export const STALE_AFTER_HOURS = 336;

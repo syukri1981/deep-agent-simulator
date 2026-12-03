@@ -4,4 +4,4 @@ import { register } from "node:module";
 // for tests/operator CLI (`--import`) and MCP (`--loader`) so their resolution rules
 // cannot drift. The react-server condition remains the caller's responsibility and
 // the real `server-only` package is never shimmed.
-register("./radof-mcp-loader.mjs", import.meta.url);
+register("./kirin-mcp-loader.mjs", import.meta.url);

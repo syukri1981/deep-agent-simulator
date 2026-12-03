@@ -1,15 +1,15 @@
-# RADOF-Ai — production-oriented Compose stack (M2)
+# KIRIN — production-oriented Compose stack (M2)
 #
 # Boundaries this file is responsible for:
 #   * Secrets are runtime-only. They come from `.env` (git-ignored) or the orchestrator, never
 #     from a committed value and never from the image.
 #   * The tool root is a dedicated host directory mounted at `/toolspace`, separate from the
 #     database volume at `/data`. Neither is the repository, the home directory or the host root.
-#   * The container runs as the non-root `radof` user with `no-new-privileges`, a read-only root
+#   * The container runs as the non-root `kirin` user with `no-new-privileges`, a read-only root
 #     filesystem and a writable `tmpfs` for `/tmp`.
 #   * No Docker socket. No privileged mode. Only port 3000 is published.
 #
-# `RADOF_TOOL_HOST_DIR` is required for file tooling: the app refuses file access when
+# `KIRIN_TOOL_HOST_DIR` is required for file tooling: the app refuses file access when
 # `/toolspace` is absent, so leaving the variable unset yields a container with the capability
 # disabled rather than a container with the wrong directory mounted.
 #
@@ -22,7 +22,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: radof-ai:local
+    image: kirin:local
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -33,7 +33,7 @@ services:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: "3000"
-      DATABASE_URL: file:/data/radof-ai.db
+      DATABASE_URL: file:/data/kirin.db
       TOOLSPACE_ROOT: /toolspace
       # Every harness flag defaults to off; a deployment turns on exactly what it needs.
       TOOL_HARNESS_ENABLED: "${TOOL_HARNESS_ENABLED:-0}"
@@ -66,15 +66,15 @@ services:
       APP_URL: "${APP_URL:-http://localhost:3000}"
     volumes:
       # Database persistence, separate from the tool root by design.
-      - radof-db:/data
+      - kirin-db:/data
       # The only directory the file capability may touch, and a *distinct* mount from `/data`.
       #
-      # `RADOF_TOOL_HOST_DIR` is required for file tooling (see the header). A named volume is
+      # `KIRIN_TOOL_HOST_DIR` is required for file tooling (see the header). A named volume is
       # used as the fallback so that a deployment which forgets it gets an isolated, empty tool
       # root and the file capability stays effectively unused — never the repository root, the
       # home directory or any other host path.
       - type: bind
-        source: ${RADOF_TOOL_HOST_DIR:-./toolspace-dev}
+        source: ${KIRIN_TOOL_HOST_DIR:-./toolspace-dev}
         target: /toolspace
         read_only: false
     security_opt:
@@ -102,7 +102,7 @@ services:
     build:
       context: ./sandbox-worker
       dockerfile: Dockerfile
-    image: radof-sandbox-worker:local
+    image: kirin-sandbox-worker:local
     profiles: ["sandbox"]
     restart: "no"
     environment:
@@ -135,7 +135,7 @@ services:
     build:
       context: ./sidecar
       dockerfile: Dockerfile
-    image: radof-deepagent-sidecar:local
+    image: kirin-deepagent-sidecar:local
     profiles: ["sidecar"]
     restart: unless-stopped
     networks:
@@ -195,5 +195,5 @@ networks:
     internal: true
 
 volumes:
-  radof-db:
+  kirin-db:
     # A named volume keeps the SQLite file out of the tool root and out of the image.
