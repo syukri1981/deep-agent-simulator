@@ -108,6 +108,16 @@ export interface AiCallAttempt {
   promptComponents?: AiCallPromptComponents | null;
   /** An explicit category, when the call site already knows better than the heuristic. */
   errorCategory?: AiCallErrorCategory | null;
+  /**
+   * Phase 3E: optional delegation/task/run correlation written to the additive nullable
+   * columns. Observational only — no caller supplies it today, so existing rows stay
+   * byte-identical, and it never touches the provider-reported usage fields.
+   */
+  correlation?: {
+    delegationRunId?: string | null;
+    agentTaskId?: string | null;
+    runId?: string | null;
+  } | null;
   /** Milliseconds to wait before the write is abandoned. Exposed for tests only. */
   writeBudgetMs?: number;
 }
@@ -147,6 +157,9 @@ export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
         provider: attempt.provider,
         modelId: attempt.modelId.slice(0, 160),
         workflow: attempt.workflow,
+        delegationRunId: attempt.correlation?.delegationRunId ?? null,
+        agentTaskId: attempt.correlation?.agentTaskId ?? null,
+        runId: attempt.correlation?.runId ?? null,
         actorId: attempt.actorId,
         actorName: attempt.actorName.slice(0, 160),
         status: attempt.status,
@@ -191,6 +204,7 @@ export async function recordNoKeyAiCall(input: {
   actorId: number | null;
   actorName: string;
   promptComponents?: AiCallPromptComponents | null;
+  correlation?: AiCallAttempt["correlation"];
 }): Promise<void> {
   await guardWrite(async () => {
     await db.insert(s.aiCalls).values({
@@ -199,6 +213,9 @@ export async function recordNoKeyAiCall(input: {
       provider: input.provider,
       modelId: input.modelId.slice(0, 160),
       workflow: input.workflow,
+      delegationRunId: input.correlation?.delegationRunId ?? null,
+      agentTaskId: input.correlation?.agentTaskId ?? null,
+      runId: input.correlation?.runId ?? null,
       actorId: input.actorId,
       actorName: input.actorName.slice(0, 160),
       status: "error",
