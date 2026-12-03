@@ -47,6 +47,7 @@ import {
   type AiCallWorkflow,
 } from "./ai-call-format";
 import type { Provider } from "./types";
+import { modelCostEnabled } from "./sdlc-harness/cost/flags";
 
 /** One JSON row in `assistant_settings`, like `request_options` and `audit_retention`. */
 const SETTING_KEY = "ai_call_observability";
@@ -130,6 +131,8 @@ export interface AiCallAttempt {
  * and provider usage are recorded either way, so a call without bodies is still diagnosable.
  */
 export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
+  const callId = crypto.randomUUID();
+  const usage = extractUsage(attempt.provider, attempt.responseJson ?? null);
   await guardWrite(
     async () => {
       const settings = await getAiCallSettings();
@@ -146,13 +149,12 @@ export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
         truncated = request.truncated || response.truncated;
       }
 
-      const usage = extractUsage(attempt.provider, attempt.responseJson ?? null);
       const errorCategory =
         attempt.errorCategory ??
         (attempt.status === "success" ? null : safeErrorCategory(attempt.error, attempt.httpStatus ?? null));
 
       await db.insert(s.aiCalls).values({
-        callId: crypto.randomUUID(),
+        callId,
         createdAt: new Date(),
         provider: attempt.provider,
         modelId: attempt.modelId.slice(0, 160),
@@ -187,6 +189,26 @@ export async function recordAiCall(attempt: AiCallAttempt): Promise<void> {
     },
     { timeoutMs: attempt.writeBudgetMs },
   );
+
+  // Phase 3E (WP-E2/E3): observational estimate + idempotent posting, strictly after the
+  // telemetry row exists and strictly behind the exact-literal flag. With the flag off this
+  // is one environment read — no import, no query, byte-identical legacy behaviour.
+  if (modelCostEnabled()) {
+    const { postCostForCall } = await import("@/lib/sdlc-harness/cost/ledger");
+    await guardWrite(
+      () =>
+        postCostForCall(db, {
+          callId,
+          provider: attempt.provider,
+          modelId: attempt.modelId.slice(0, 160),
+          usageSource: usage.usageSource,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          correlation: attempt.correlation ?? null,
+        }),
+      { label: "cost-posting" },
+    );
+  }
 }
 
 /**
