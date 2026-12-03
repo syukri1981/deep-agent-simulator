@@ -1,17 +1,43 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { agentAsyncTasks as tasks, agentAsyncTaskEvents as events, agents, projectMembers, projects } from "@/db/schema";
 import type { db as database } from "@/db";
 import { isRank, rankLevel } from "@/lib/hierarchy";
 import { asyncTasksEnabled } from "./flags";
 
-type Tx = Parameters<Parameters<typeof database.transaction>[0]>[0];
-type Row = typeof tasks.$inferSelect;
+export type AsyncTx = Parameters<Parameters<typeof database.transaction>[0]>[0];
+export type AsyncTaskRow = typeof tasks.$inferSelect;
+type Tx = AsyncTx;
+type Row = AsyncTaskRow;
+
+export const ASYNC_DEADLINE_DEFAULT_MS = 15 * 60_000;
+export const ASYNC_DEADLINE_MIN_MS = 60_000;
+export const ASYNC_DEADLINE_MAX_MS = 60 * 60_000;
+export const ASYNC_MAX_ATTEMPTS_DEFAULT = 3;
+
+export interface AsyncAdmissionInput {
+  parentKey: string;
+  launchKey: string;
+  idempotencyKey: string;
+  bodyHash: string;
+  projectId: number;
+  parentAgentId: number;
+  childAgentId: number;
+  deadlineMs?: number;
+  maxAttempts?: number;
+  externalTaskId?: string | null;
+}
+
+export type AsyncAdmissionResult =
+  | { ok: true; taskId: string; deduplicated: boolean }
+  | { ok: false; code: string };
+
 const CONTROL_ID = "__sdlc_async_pause_control__";
 const TERMINAL = ["succeeded", "failed", "cancelled", "timed_out", "dead_letter"];
 const BATCH_SIZE = 32;
 const LEASE_MS = 30_000;
+const BUSY_RETRIES = 10;
 
 // Database clock, not an individual runner's wall clock, governs leases and deadlines.
 async function now(tx: Tx): Promise<number> {
@@ -48,9 +74,9 @@ async function isResumed(tx: Tx): Promise<boolean> {
   return control?.kind === "control" && control.status === "resumed";
 }
 
-// Revalidate both stored identities within the claim transaction. An unset or forged
-// binding is refused; the inactive POC has no public API that accepts parent bindings.
-async function validBindings(tx: Tx, row: Row): Promise<boolean> {
+// Revalidate both stored identities within the admission or claim transaction. An unset or forged
+// binding is refused; the inactive seam has no public API that accepts parent bindings.
+async function validBindings(tx: Tx, row: Pick<Row, "projectId" | "parentAgentId" | "childAgentId">): Promise<boolean> {
   if (!row.projectId || !row.parentAgentId || !row.childAgentId || row.parentAgentId === row.childAgentId) return false;
   const members = await tx.select({ id: agents.id, rank: agents.rank }).from(agents)
     .innerJoin(projectMembers, eq(projectMembers.agentId, agents.id))
@@ -59,6 +85,112 @@ async function validBindings(tx: Tx, row: Row): Promise<boolean> {
   const parent = members.find((member) => member.id === row.parentAgentId);
   const child = members.find((member) => member.id === row.childAgentId);
   return !!parent && !!child && isRank(parent.rank) && isRank(child.rank) && rankLevel(parent.rank) <= rankLevel(child.rank);
+}
+
+function isRetryableSqliteError(error: unknown): boolean {
+  const code = typeof error === "object" && error !== null ? (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code : undefined;
+  if (code === "SQLITE_BUSY" || code === "SQLITE_LOCKED" || code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT") return true;
+  const msg = error instanceof Error ? error.message : String(error);
+  return /SQLITE_BUSY|database is locked|UNIQUE constraint failed/i.test(msg);
+}
+
+function positiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+/** Internal server-only admission seam (no HTTP route, no model tool, never runs a task).
+ * Resolves authorization and idempotency server-side inside BEGIN IMMEDIATE. */
+export async function admitTask(input: AsyncAdmissionInput, opts?: { nowMs?: number }): Promise<AsyncAdmissionResult> {
+  if (!asyncTasksEnabled()) return { ok: false, code: "disabled" };
+  if (
+    !input
+    || !validId(input.parentKey)
+    || !validId(input.launchKey)
+    || !validId(input.idempotencyKey)
+    || !validId(input.bodyHash)
+    || input.bodyHash.length > 128
+    || !positiveInt(input.projectId)
+    || !positiveInt(input.parentAgentId)
+    || !positiveInt(input.childAgentId)
+    || (input.externalTaskId !== undefined && input.externalTaskId !== null && !validId(input.externalTaskId))
+    || (input.deadlineMs !== undefined && !Number.isFinite(input.deadlineMs))
+    || (input.maxAttempts !== undefined && !Number.isFinite(input.maxAttempts))
+    || (opts?.nowMs !== undefined && !positiveInt(opts.nowMs))
+  ) {
+    return { ok: false, code: "validation" };
+  }
+
+  const deadlineMs = input.deadlineMs === undefined
+    ? ASYNC_DEADLINE_DEFAULT_MS
+    : Math.min(ASYNC_DEADLINE_MAX_MS, Math.max(ASYNC_DEADLINE_MIN_MS, Math.trunc(input.deadlineMs)));
+  const maxAttempts = input.maxAttempts === undefined
+    ? ASYNC_MAX_ATTEMPTS_DEFAULT
+    : Math.min(ASYNC_MAX_ATTEMPTS_DEFAULT, Math.max(1, Math.trunc(input.maxAttempts)));
+  const externalTaskId = input.externalTaskId ?? null;
+
+  for (let attempt = 0; attempt <= BUSY_RETRIES; attempt++) {
+    try {
+      return await withTx(async (tx): Promise<AsyncAdmissionResult> => {
+        if (!await isResumed(tx)) return { ok: false, code: "paused" };
+        if (!await validBindings(tx, input)) return { ok: false, code: "not_authorized" };
+
+        const keyClauses = [
+          and(eq(tasks.parentKey, input.parentKey), eq(tasks.launchKey, input.launchKey)),
+          and(eq(tasks.parentKey, input.parentKey), eq(tasks.idempotencyKey, input.idempotencyKey)),
+        ];
+        if (externalTaskId !== null) keyClauses.push(eq(tasks.externalTaskId, externalTaskId));
+        const matches = await tx.select().from(tasks).where(or(...keyClauses));
+        if (matches.length > 1) return { ok: false, code: "conflict" };
+        if (matches.length === 1) {
+          const existing = matches[0];
+          const same = existing.kind === "task"
+            && existing.bodyHash === input.bodyHash
+            && existing.projectId === input.projectId
+            && existing.parentAgentId === input.parentAgentId
+            && existing.childAgentId === input.childAgentId;
+          return same ? { ok: true, taskId: existing.id, deduplicated: true } : { ok: false, code: "conflict" };
+        }
+
+        const at = opts?.nowMs ?? await now(tx);
+        const taskId = randomUUID();
+        await tx.insert(tasks).values({
+          id: taskId,
+          kind: "task",
+          parentKey: input.parentKey,
+          launchKey: input.launchKey,
+          idempotencyKey: input.idempotencyKey,
+          bodyHash: input.bodyHash,
+          projectId: input.projectId,
+          parentAgentId: input.parentAgentId,
+          childAgentId: input.childAgentId,
+          externalTaskId,
+          status: "queued",
+          version: 0,
+          attempt: 0,
+          maxAttempts,
+          deadlineAt: at + deadlineMs,
+          resumeStatus: "none",
+          createdAt: at,
+          updatedAt: at,
+        });
+        await tx.insert(events).values({
+          taskId,
+          sequence: 0,
+          event: "sdlc.async.created",
+          detail: "",
+          createdAt: at,
+        });
+        return { ok: true, taskId, deduplicated: false };
+      });
+    } catch (error) {
+      if (attempt < BUSY_RETRIES && isRetryableSqliteError(error)) {
+        await new Promise((resolve) => setTimeout(resolve, 5 + attempt * 5));
+        continue;
+      }
+      throw error;
+    }
+  }
+  return { ok: false, code: "conflict" };
 }
 
 /** Trusted server-only seam: no endpoint invokes it in this CR. Never runs a task. */
