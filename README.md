@@ -491,17 +491,32 @@ eligibility. Demo mode cannot record decisions or risk acceptance. Flags off pre
 lifecycle path. See the [CR-3D plan](docs/change-requests/20261202T224116Z-cr-phase3-cr-3d-gate-execution-plan.md)
 and [evidence](docs/change-requests/evidence/phase3-cr-3d.md).
 
-### Phase 3C async ledger (incomplete POC)
+### Phase 3C durable async ledger & bounded runner (off by default)
 
-The preliminary async ledger has no production admission caller, executor, scheduler or parent
-resumption adapter. `SDLC_ASYNC_TASKS_ENABLED` and `SDLC_DELEGATION_ENABLED` must both be the
-exact string `true` for the internal control functions; both are off by default. The control
-row starts fail-closed until explicitly resumed. Cancellation and deadline sweeps fence claims
-but cannot prove that an external effect stopped. Expired claims with unknown outcomes are
-sent to dead letter rather than retried. Deadline maintenance is a separate trusted server-only
-seam callable with the gates off; no route or operator interface invokes it. Consequently there
-is no automatic drain or deadline-liveness guarantee. This is not production enablement; see
-`docs/change-requests/evidence/phase3-cr-3c.md` for the current limitations and verification.
+CR-3C (completed in CR-3C.2) provides an internal, server-only durable task ledger
+(`agent_async_tasks` + append-only `agent_async_task_events`) and bounded reconciliation runner
+(`src/lib/sdlc-harness/async/{flags,tasks,runner,audit}.ts`) with **no public HTTP route, cron
+scheduler, daemon, production executor, or chat-path wiring**. Both `SDLC_ASYNC_TASKS_ENABLED`
+and `SDLC_DELEGATION_ENABLED` must be the exact literal `"true"` for admission, claiming,
+reconciliation, and resumption; both default to `false` and remain off after merge.
+
+- **Admission & bounds:** `admitTask` resolves active project/member/rank bindings server-side,
+  refuses while the global pause control is missing or paused, enforces unique `(parentKey,
+  launchKey)` and `(parentKey, idempotencyKey)` with `bodyHash` conflict checks, clamps deadlines
+  to `1–60 min` (default `15 min`), and clamps `maxAttempts` to `1–3` (default `3`).
+- **Bounded reconciliation & fail-closed retry:** `runner.ts` caps passes at `32` rows,
+  concurrency `2`, and `30 s` wall-clock budget. Expired claims dead-letter immediately as
+  `unsafe_retry` by default unless the caller explicitly classifies the task as retry-safe
+  (`isRetrySafe`), in which case it reclaims `running -> queued` up to `maxAttempts` before
+  escalating to `dead_letter` (`exhausted`). `consumePendingResumptions` couples
+  `resumeStatus: "pending" -> "resumed"` and `sdlc.async.parent_resumed` inside one
+  `BEGIN IMMEDIATE` transaction with a caller-supplied idempotent parent receipt handler.
+- **Drain & rollback:** setting `SDLC_ASYNC_TASKS_ENABLED=false` halts ordinary async paths with
+  zero DB reads; operator-invoked `sweepDeadlines()` remains callable off-flag to drain elapsed
+  deadlines. Cancellation and timeout sweeps fence claims but cannot prove an external side
+  effect stopped. See the [CR-3C.2 plan](docs/change-requests/20261203T070033Z-cr-phase3-cr-3c-async-completion-execution-plan.md),
+  [initial partial evidence](docs/change-requests/evidence/phase3-cr-3c.md), and
+  [completion evidence](docs/change-requests/evidence/phase3-cr-3c-completion.md).
 
 ### Phase 3E observational cost governance (off by default)
 
