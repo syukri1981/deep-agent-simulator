@@ -213,5 +213,12 @@ test("ledger rejects non-canonical decisions and exports the scope bound", async
       }),
       /decision/i,
     );
+
+    // The rejections above throw before any query, so they would still pass against a dead
+    // connection. Prove the scratch database is live and that this file shares one database per
+    // process (the row written by the first test in this file is visible here).
+    const live = await ctx.db.select().from(ctx.schema.phaseGateDecisions);
+    assert.ok(live.length > 0, "expected the first block's decision rows to be visible in this file");
+    assert.equal(live[0].decision, "approved");
   });
 });

@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+// Only the spawn budget below is load-scaled; the EXPECTED_TOOLS inventory stays byte-identical,
+// because that list is the registry-freeze signal other CRs are checked against.
+import { spawnTestTimeout } from "./support/tooling-test-utils.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 // Phase 2 CR-2A added files.read_range, files.glob, files.grep and files.edit (17 → 21).
@@ -85,7 +88,8 @@ test("MCP loader resolves the same nested imports and src/db/index.ts", () => {
     cwd: repositoryRoot,
     env,
     encoding: "utf8",
-    timeout: 30_000,
+    // A spawned loader probe, so it needs the same load-aware budget as the claim race.
+    timeout: spawnTestTimeout(30_000),
   });
 
   assert.equal(child.status, 0, child.stderr || child.stdout);
