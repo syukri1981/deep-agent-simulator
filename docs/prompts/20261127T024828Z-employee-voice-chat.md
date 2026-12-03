@@ -2,7 +2,7 @@
 
 Version: 20261127T024828Z · Status: superseded by 20261127T055916Z-employee-voice-chat.md · Supersedes: none · Type: feature seed / spec outline
 
-Issued against `main` @ `c6c8761` (PR #5 merge). Companion to `20261126T091708Z-employee-view.md` and the plan `20261126T091708Z-cr-employee-view.md`. **Implement on a fresh branch configured in Arena, not on `arena/208baa71-ratih`.** Document-versioning rules apply when this becomes a binding spec (new stamped revision, `Supersedes:`).
+Issued against `main` @ `c6c8761` (PR #5 merge). Companion to `20261126T091708Z-employee-view.md` and the plan `20261126T091708Z-cr-employee-view.md`. **Implement on a fresh branch configured in Arena, not on `arena/208baa71-kirin`.** Document-versioning rules apply when this becomes a binding spec (new stamped revision, `Supersedes:`).
 
 ## Approved decisions (2026-11-27, owner)
 

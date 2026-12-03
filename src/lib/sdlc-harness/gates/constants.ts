@@ -1,5 +1,5 @@
 /** Reserved provenance keys shared by collection, review, and evidence exclusion. */
-export const ADVISORY_METHOD = "ratih-advisory-grading.v1";
+export const ADVISORY_METHOD = "kirin-advisory-grading.v1";
 export const ADVISORY_PATH_PREFIX = "gate-advisory/";
 
 /** Bounded collection caps. A cap exceedance is explicit, never silent. */

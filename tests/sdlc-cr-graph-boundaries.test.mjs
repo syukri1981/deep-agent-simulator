@@ -42,7 +42,7 @@ test("CR-3F modules obey §8.6 no-spawn, no-fetch, append-only, and zero governa
   const envExample = await readFile(path.join(root, ".env.example"), "utf8");
   assert.match(envExample, /^SDLC_CR_DOGFOOD_ENABLED=false$/m);
 
-  // Frozen 21-tool registry untouched (isolated DATABASE_URL so repo-root ratih.db is never created, F-3D-5).
+  // Frozen 21-tool registry untouched (isolated DATABASE_URL so repo-root kirin.db is never created, F-3D-5).
   await withTempDir(async (dir) => {
     await withEnv({ DATABASE_URL: `file:${path.join(dir, "boundaries.db")}` }, async () => {
       const { TOOLS } = await import("@/lib/tooling/registry");

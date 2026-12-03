@@ -84,14 +84,14 @@ test("only the staff action writes project_reports", async () => {
 test("composition is bounded, labelled advisory and honest about its source", async () => {
   const { composeFanoutReview, FANOUT_SOURCE_LABEL } = await reportsModule();
   const children = [
-    completed(1, "RATIH Delivery Architecture Manager", [
+    completed(1, "KIRIN Delivery Architecture Manager", [
       { summary: "The design has no data-retention section.", severity: "medium" },
       { summary: "Two interfaces are unspecified.", severity: "low" },
     ]),
-    completed(2, "RATIH Delivery SQA Manager", [{ summary: "No negative-path test evidence." }]),
+    completed(2, "KIRIN Delivery SQA Manager", [{ summary: "No negative-path test evidence." }]),
     {
       childAgentId: 3,
-      name: "RATIH Delivery DevSecOps Manager",
+      name: "KIRIN Delivery DevSecOps Manager",
       rank: "manager",
       code: "timeout",
       message: "did not answer",
@@ -182,10 +182,10 @@ test("reviewer resolution is membership-gated and fails closed", () =>
       { id: 1, label: "Model 1", provider: "openai", modelId: "model-1", keySlot: "OPENAI_API_KEY" },
     ]);
     await db.insert(schema.agents).values([
-      { id: 1, name: "RATIH Delivery Architecture Manager", title: "Arch", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
-      { id: 2, name: "RATIH Delivery DevSecOps Manager", title: "Sec", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
-      { id: 3, name: "RATIH Delivery SQA Manager", title: "SQA", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
-      { id: 4, name: "RATIH Delivery Staff", title: "Staff", rank: "staff", tier: "employee", room: "office", modelId: 1 },
+      { id: 1, name: "KIRIN Delivery Architecture Manager", title: "Arch", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
+      { id: 2, name: "KIRIN Delivery DevSecOps Manager", title: "Sec", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
+      { id: 3, name: "KIRIN Delivery SQA Manager", title: "SQA", rank: "manager", tier: "management", room: "scrum", modelId: 1 },
+      { id: 4, name: "KIRIN Delivery Staff", title: "Staff", rank: "staff", tier: "employee", room: "office", modelId: 1 },
     ]);
     await db.insert(schema.projectMembers).values([
       { projectId: 1, agentId: 1 },
@@ -208,7 +208,7 @@ test("reviewer resolution is membership-gated and fails closed", () =>
     assert.equal(partial.code, "non_member");
     assert.deepEqual(partial.unresolved, ["sqa"], "the missing remit is named, not silently filled");
     // ... and the SQA-named agent is a non-member, so it was not substituted.
-    assert.ok(!JSON.stringify(partial).includes("RATIH Delivery SQA Manager"));
+    assert.ok(!JSON.stringify(partial).includes("KIRIN Delivery SQA Manager"));
 
     // 3. Archived and unknown projects refuse.
     assert.equal((await resolvePhaseReviewers({ projectId: 2 })).code, "non_member");

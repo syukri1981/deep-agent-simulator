@@ -26,7 +26,7 @@ export interface McpToolAccess {
 
 export type McpAccessResolver = () => Promise<McpToolAccess | null>;
 
-const MCP_SERVER_INFO = { name: "radof-ai", version: "1.0.0" };
+const MCP_SERVER_INFO = { name: "kirin", version: "1.0.0" };
 
 function mcpToolSchema(tool: RegisteredToolEntry): Tool {
   return {
@@ -105,7 +105,7 @@ function safeMcpError(error: string): Record<string, unknown> {
 export function createRadofMcpServer(resolveAccess: McpAccessResolver): Server {
   const server = new Server(MCP_SERVER_INFO, {
     capabilities: { tools: { listChanged: false } },
-    instructions: "RADOF-Ai built-in tools only. Calls are filtered by the authenticated bot, rank chat gates, capability flags, tool authorization, and the shared approval/audit service.",
+    instructions: "KIRIN built-in tools only. Calls are filtered by the authenticated bot, rank chat gates, capability flags, tool authorization, and the shared approval/audit service.",
   });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {

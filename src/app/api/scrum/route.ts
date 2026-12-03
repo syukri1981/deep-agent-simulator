@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         .join("\n");
       const contextBlock = await getContextPrompt(ws, lead.rank);
       const systemPrompt = [
-        `You are ${lead.name}, ${lead.title} at RADOF-Ai, facilitating a 15-minute daily stand-up. ${lead.persona}`,
+        `You are ${lead.name}, ${lead.title} at KIRIN, facilitating a 15-minute daily stand-up. ${lead.persona}`,
         leadSkillLine(ws, lead),
         contextBlock ? `SHARED AND RANK-SCOPED CONTEXT (Markdown, authoritative):\n${contextBlock.slice(0, 4000)}` : "",
         "Summarise only the updates given, note the skills each person brings to their work, and write plain text only.",
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
           model.modelId,
           systemPrompt,
           [{ role: "user", content: userTurn }],
-          `radof-standup-${projectId}-${new Date().toISOString().slice(0, 10)}`,
+          `kirin-standup-${projectId}-${new Date().toISOString().slice(0, 10)}`,
           {
             defaultUserAgent: ws.requestOptions.defaultUserAgent,
             workflow: "scrum",

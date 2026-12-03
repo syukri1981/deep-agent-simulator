@@ -160,7 +160,7 @@ export default function HeaderEditor({
 
       <p className="mt-1.5 text-[11px] leading-relaxed text-ink-3">
         Header names are lowercase. Authorization, content-type and the provider&apos;s own session header are managed by
-        RADOF-Ai and cannot be overridden.
+        KIRIN and cannot be overridden.
       </p>
       {error && (
         <p role="alert" className="error-text">

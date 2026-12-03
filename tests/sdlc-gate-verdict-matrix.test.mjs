@@ -42,7 +42,7 @@ function snapshotFor(phase, verdict) {
     ...base,
     verification: [{
       configured: true, linkId: 1, targetRef: "target", targetName: "Target", verdict: stored,
-      verdictMethod: "radof-verification.v1", evidenceDigest: "b".repeat(64),
+      verdictMethod: "kirin-verification.v1", evidenceDigest: "b".repeat(64),
       fetchedAt: verdict === "stale" ? "2026-11-01T00:00:00.000Z" : FRESH,
       snapshotId: 1, truncated: false, runs: runSet,
     }],

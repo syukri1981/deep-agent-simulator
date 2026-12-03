@@ -33,11 +33,11 @@ jobs:
       - name: Build one migrated SQLite template for the test suite
         shell: bash
         run: |
-          TEMPLATE="${{ runner.temp }}/ratih-test-template-${{ matrix.node }}.db"
+          TEMPLATE="${{ runner.temp }}/kirin-test-template-${{ matrix.node }}.db"
           rm -f "$TEMPLATE" "$TEMPLATE-shm" "$TEMPLATE-wal"
           unset TURSO_DATABASE_URL TURSO_AUTH_TOKEN DATABASE_AUTH_TOKEN
           DATABASE_URL="file:$TEMPLATE" npm run db:migrate
-          echo "RADOF_SCRATCH_TEMPLATE=$TEMPLATE" >> "$GITHUB_ENV"
+          echo "KIRIN_SCRATCH_TEMPLATE=$TEMPLATE" >> "$GITHUB_ENV"
       # With the template exported, each test file copies it instead of spawning
       # `npm run db:migrate`, which is what starved the async-restart claim race on 2-core runners.
       - run: npm test
@@ -45,12 +45,12 @@ jobs:
       - name: Scratch SQLite migration and operator health
         shell: bash
         run: |
-          DB_PATH="${{ runner.temp }}/ratih-ci-${{ matrix.node }}.db"
+          DB_PATH="${{ runner.temp }}/kirin-ci-${{ matrix.node }}.db"
           export DATABASE_URL="file:$DB_PATH"
           unset TURSO_DATABASE_URL TURSO_AUTH_TOKEN DATABASE_AUTH_TOKEN
           rm -f "$DB_PATH" "$DB_PATH-shm" "$DB_PATH-wal"
           npm run db:migrate
-          npm run radof-tool -- health --json
+          npm run kirin-tool -- health --json
 
   sandbox-verify:
     runs-on: ubuntu-latest
@@ -96,7 +96,7 @@ jobs:
           echo "SANDBOX_ALLOWED_COMMANDS=wc,sha256sum" >> "$GITHUB_ENV"
           docker compose --profile sandbox config --format json > "$RUNNER_TEMP/compose.json"
           python3 scripts/sandbox-compose-check.py "$RUNNER_TEMP/compose.json" | tee "$RUNNER_TEMP/sandbox-topology.log"
-          docker build --target verify -t radof-sandbox-worker:local sandbox-worker 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
+          docker build --target verify -t kirin-sandbox-worker:local sandbox-worker 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
           docker compose --profile sandbox up -d --no-build sandbox-worker 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
           docker compose --profile sandbox exec -T sandbox-worker python -m unittest discover -s tests -v 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"
           docker compose --profile sandbox exec -T sandbox-worker python topology_probe.py 2>&1 | tee -a "$RUNNER_TEMP/sandbox-topology.log"

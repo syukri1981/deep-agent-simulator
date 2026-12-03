@@ -1,4 +1,4 @@
-# RATIH DeepAgent Sidecar (Phase 1B)
+# KIRIN DeepAgent Sidecar (Phase 1B)
 
 `deepagent-sidecar` is a deliberately small, **default-off** Python service. It proves the
 hybrid deployment boundary and a versioned no-op contract. It is **not** an agent runtime

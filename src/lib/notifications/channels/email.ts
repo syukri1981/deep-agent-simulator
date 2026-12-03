@@ -99,7 +99,7 @@ export async function send(to: string, message: ChannelMessage): Promise<Channel
   const html = `
     <h2>${escapeHtml(message.title)}</h2>
     <p>${escapeHtml(message.body).replace(/\n/g, "<br>")}</p>
-    ${message.href ? `<p><a href="${escapeHtml(message.href)}">Open in RADOF-Ai</a></p>` : ""}
+    ${message.href ? `<p><a href="${escapeHtml(message.href)}">Open in KIRIN</a></p>` : ""}
     ${message.actions ? `<p><a href="${escapeHtml(message.actions.approve)}">✅ Approve</a> · <a href="${escapeHtml(message.actions.reject)}">❌ Reject</a></p>` : ""}
   `;
 
@@ -216,7 +216,7 @@ export interface ToolApprovalEmailResult {
 }
 
 function approvalBody(input: ToolApprovalEmailInput): { subject: string; text: string; html: string } {
-  const subject = `[RADOF-Ai] Approval required: ${input.toolName} v${input.toolVersion} by ${input.principalName}`.slice(0, 180);
+  const subject = `[KIRIN] Approval required: ${input.toolName} v${input.toolVersion} by ${input.principalName}`.slice(0, 180);
   const expires = input.expiresAt.toISOString();
   const text = [
     `${input.principalName || "A bot"} requested the tool ${input.toolName} v${input.toolVersion}.`,

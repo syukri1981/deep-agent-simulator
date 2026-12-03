@@ -151,7 +151,7 @@ export default function GuideView({
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-8 lg:py-12">
-      <PageHeader eyebrow="Guide" title="How RADOF-Ai works, feature by feature">
+      <PageHeader eyebrow="Guide" title="How KIRIN works, feature by feature">
         A simulation of an enterprise: a walkable headquarters, bots with models, skills and ranks, real visitor check-ins, and a
         governed project portfolio. This page explains every feature and the logic behind it — including the diagrams that show
         what happens on a chat turn, a meeting and a project decision.
@@ -186,7 +186,7 @@ export default function GuideView({
       <div className="mt-5 space-y-5">
         <Section id="overview" eyebrow="Start here" title="What this workspace is">
           <p>
-            RADOF-Ai is a self-contained enterprise simulation. A CEO owns the workspace, a roster of AI bots staffs it, and the
+            KIRIN is a self-contained enterprise simulation. A CEO owns the workspace, a roster of AI bots staffs it, and the
             records they work with — projects, tasks, phases, meetings, visitors, chats — live in the workspace database. Nothing
             here is connected to a real company: the bots are simulated colleagues and the office is a 3D model.
           </p>
@@ -497,7 +497,7 @@ export default function GuideView({
                 <Key>The workstation.</Key> <code className="font-mono text-[12px]">/employee/&lt;employeeId&gt;/workstation</code> is a 3D view of the office — the employee&apos;s avatar at their desk beside their assistant bot — plus a plain-text chat to that bot and a read-only block of the pair&apos;s own open tasks (title, status, points and project code, capped at 10). No tools, no deep links, no staff routes; <code className="font-mono text-[12px]">[[markers]]</code> are stripped. The employee can walk the floor (W/A/S/D or the on-screen controls, drag to look, first- or third-person) and their assistant accompanies them.
               </>,
               <>
-                <Key>Smart workstation.</Key> <code className="font-mono text-[12px]">/smart-workstation</code> uses the same employee credentials, cookie and forced-password-change path, but renders an independent private 3D room instead of the shared office scene. The default 5 m × 5 m room has a large desktop, the signed-in employee as a voxel human, their same RATIH orchestrator bot, and three animated voxel-fairy avatars. Room size (5–8 m), fairy count (1–6), palette, furniture layout and screen content are account-scoped preferences. The linked `/smart-workstation/floorplan` editor is private to this employee and shows a live 3D preview alongside the 2D plan (with a full-screen 3D switch); every room item can be dragged directly in the 2D plan, with bounded X/Y/Z placement, matching Y/facing rotation between views, a 0–360° floor-facing rotation control for every item, and X/Y/Z degree rotation fields in the inspector. Each monitor/TV stores distinct passive HTML, an isolated HTTP(S) URL, or Mermaid content; HTML is script-free with safe inline CSS/SVG, URL pages use an opaque-origin sandbox, and Mermaid SVG scales to its display. Existing quarter-turn rotations and shared screen content are converted during preference loading. Fairy avatars are local visuals and do not assert that Agent Swarm workers are live. This page never publishes or polls the shared-office presence endpoint. It also shows the signed-in employee&apos;s RATIH task and bot-inbox snapshots and saves monitor visibility/priority preferences by employee account. Agent Swarm can be configured through the server-side `AGENT_SWARM_API_URL`/`AGENT_SWARM_API_KEY` boundary; a department manager may link existing runtime agents, set their harness/model, and revoke mappings. Task dispatch is disabled by default and requires an operator to verify the isolated runtime&apos;s read-only worker policy before setting `AGENT_SWARM_ADVISORY_DISPATCH_ENABLED=1` (the flag is an attestation, not enforcement). Employee-to-agent mapping is restricted to matching active department records. Worker containers must be provisioned in the isolated runtime first. If Agent Swarm is unavailable or dispatch is disabled, managers can use a RATIH-local manual handoff queue for active same-department employees; employees acknowledge and complete those handoffs in their workstation. The local queue never runs AI tasks or automatically replays work to Agent Swarm. Gmail and Jira MCP still show setup-required states because their read-only source adapters are not implemented. No demo content is shown as live; Mailpit remains a local SMTP test fixture only.
+                <Key>Smart workstation.</Key> <code className="font-mono text-[12px]">/smart-workstation</code> uses the same employee credentials, cookie and forced-password-change path, but renders an independent private 3D room instead of the shared office scene. The default 5 m × 5 m room has a large desktop, the signed-in employee as a voxel human, their same KIRIN orchestrator bot, and three animated voxel-fairy avatars. Room size (5–8 m), fairy count (1–6), palette, furniture layout and screen content are account-scoped preferences. The linked `/smart-workstation/floorplan` editor is private to this employee and shows a live 3D preview alongside the 2D plan (with a full-screen 3D switch); every room item can be dragged directly in the 2D plan, with bounded X/Y/Z placement, matching Y/facing rotation between views, a 0–360° floor-facing rotation control for every item, and X/Y/Z degree rotation fields in the inspector. Each monitor/TV stores distinct passive HTML, an isolated HTTP(S) URL, or Mermaid content; HTML is script-free with safe inline CSS/SVG, URL pages use an opaque-origin sandbox, and Mermaid SVG scales to its display. Existing quarter-turn rotations and shared screen content are converted during preference loading. Fairy avatars are local visuals and do not assert that Agent Swarm workers are live. This page never publishes or polls the shared-office presence endpoint. It also shows the signed-in employee&apos;s KIRIN task and bot-inbox snapshots and saves monitor visibility/priority preferences by employee account. Agent Swarm can be configured through the server-side `AGENT_SWARM_API_URL`/`AGENT_SWARM_API_KEY` boundary; a department manager may link existing runtime agents, set their harness/model, and revoke mappings. Task dispatch is disabled by default and requires an operator to verify the isolated runtime&apos;s read-only worker policy before setting `AGENT_SWARM_ADVISORY_DISPATCH_ENABLED=1` (the flag is an attestation, not enforcement). Employee-to-agent mapping is restricted to matching active department records. Worker containers must be provisioned in the isolated runtime first. If Agent Swarm is unavailable or dispatch is disabled, managers can use a KIRIN-local manual handoff queue for active same-department employees; employees acknowledge and complete those handoffs in their workstation. The local queue never runs AI tasks or automatically replays work to Agent Swarm. Gmail and Jira MCP still show setup-required states because their read-only source adapters are not implemented. No demo content is shown as live; Mailpit remains a local SMTP test fixture only.
               </>,
               <>
                 <Key>Voice turns.</Key> The chat supports full voice turns over the browser&apos;s Web Speech API — audio never reaches the server and only ever becomes a normal chat message (2,000-char cap, rate limiting and employee-principal checks unchanged). Tap the mic, speak, and the interim transcript appears live in the input; on silence the final transcript auto-sends. <em>Confirm before send</em> (default on) makes the assistant read back “You said: … Send?” first — answer yes/no by voice (`yes`/`ya`/`iya` vs `no`/`tidak`/`enggak`) or tap the buttons; anything else re-asks once, then falls back to tap. <em>Speak replies</em> (default on) reads the answer aloud via <code className="font-mono text-[12px]">speechSynthesis</code>, capped at ~600 characters. Language follows the browser (id-ID/en-US) or an Auto / English / Bahasa Indonesia override; while listening, a chip shows the active language and a “voice active” pill appears in the 3D HUD. Esc cancels listening (keeping what you said as a draft) and stops read-aloud. Needs Chrome or Edge over HTTPS or localhost; Firefox shows a disabled mic with an explanation. Voice audio is processed by the browser vendor — accepted knowingly; toggles and the language override persist per browser.
@@ -506,7 +506,7 @@ export default function GuideView({
                 <Key>One shared floor.</Key> While signed in, the employee&apos;s avatar and their bot appear live in everyone&apos;s office view — staff on the main console (which lists employees on the floor) and other signed-in employees — moving in sync MMORPG-style. Everyone in the workspace shares the same space; closing the tab withdraws the avatar within seconds (heartbeats expire after ~15s).
               </>,
               <>
-                <Key>Sign-in hygiene.</Key> Workspace ID (<code className="font-mono text-[12px]">RWS-XXXXXXXX</code>, non-secret, shown on <code className="font-mono text-[12px]">/account</code>) + employee ID + password; identical refusal for any mismatch, per-IP limit, opaque <code className="font-mono text-[12px]">radof-employee-session</code> cookie re-read from the database on every request, URL ⇔ principal match enforced, TTL via <code className="font-mono text-[12px]">EMPLOYEE_SESSION_TTL_DAYS</code> (1–30, default 7). Deactivation or a password reset revokes every live session atomically; both append to the append-only employee account event log.
+                <Key>Sign-in hygiene.</Key> Workspace ID (<code className="font-mono text-[12px]">RWS-XXXXXXXX</code>, non-secret, shown on <code className="font-mono text-[12px]">/account</code>) + employee ID + password; identical refusal for any mismatch, per-IP limit, opaque <code className="font-mono text-[12px]">kirin-employee-session</code> cookie re-read from the database on every request, URL ⇔ principal match enforced, TTL via <code className="font-mono text-[12px]">EMPLOYEE_SESSION_TTL_DAYS</code> (1–30, default 7). Deactivation or a password reset revokes every live session atomically; both append to the append-only employee account event log.
               </>,
               <>
                 <Key>Off means off.</Key> With the flag unset or anything other than <code className="font-mono text-[12px]">1</code>, <code className="font-mono text-[12px]">/employee</code> and <code className="font-mono text-[12px]">/smart-workstation</code> render a disabled notice, the APIs refuse, and no employee session is honoured.
@@ -1083,7 +1083,7 @@ export default function GuideView({
             items={[
               <>
                 <Key>Filters</Key> — open, unread, read and dismissed, each counting only this bot&apos;s rows. The bot whose
-                inbox is open is a simulated view stored in the <code className="font-mono text-[12px]">radof-inbox-bot</code>{" "}
+                inbox is open is a simulated view stored in the <code className="font-mono text-[12px]">kirin-inbox-bot</code>{" "}
                 cookie, like the project board&apos;s role switch.
               </>,
               <>
@@ -1338,7 +1338,7 @@ export default function GuideView({
             ]}
           />
           <p className="rounded-xl bg-paper px-3 py-2 text-[12px] text-ink-2">
-            The finance viewpoint is stored in the <code className="font-mono text-[11px]">radof-finance-view</code> cookie
+            The finance viewpoint is stored in the <code className="font-mono text-[11px]">kirin-finance-view</code> cookie
             and re-read server-side for every write, exactly like the project board&apos;s role switch. Like that switch it
             is a simulation of finance access, not an identity control. Staff access is separately protected by the shared workspace login, which does not distinguish individual people.
           </p>
@@ -1437,7 +1437,7 @@ export default function GuideView({
                 default.
               </>,
               <>
-                <Key>User-Agent precedence.</Key> Per-model override, then the workspace default, then <code className="font-mono text-[12px]">radof-ai/1.0</code>.
+                <Key>User-Agent precedence.</Key> Per-model override, then the workspace default, then <code className="font-mono text-[12px]">kirin/1.0</code>.
                 Line breaks and non-token characters are rejected.
               </>,
               <>
@@ -1451,7 +1451,7 @@ export default function GuideView({
           <Bullets
             items={[
               <>
-                <Key>Storage.</Key> SQLite by default (<code className="font-mono text-[12px]">file:./radof-ai.db</code>); set{" "}
+                <Key>Storage.</Key> SQLite by default (<code className="font-mono text-[12px]">file:./kirin.db</code>); set{" "}
                 <code className="font-mono text-[12px]">TURSO_DATABASE_URL</code> and <code className="font-mono text-[12px]">TURSO_AUTH_TOKEN</code>{" "}
                 for libSQL. Schema in <code className="font-mono text-[12px]">src/db/schema.ts</code>, SQL migrations in{" "}
                 <code className="font-mono text-[12px]">drizzle/</code>, demo records and backfills in{" "}
@@ -1565,7 +1565,7 @@ export default function GuideView({
               </>,
               <>
                 <Key>The container is a packaging boundary.</Key> The image runs as the non-root{" "}
-                <code className="font-mono text-[12px]">radof</code> user with <code className="font-mono text-[12px]">no-new-privileges</code>,
+                <code className="font-mono text-[12px]">kirin</code> user with <code className="font-mono text-[12px]">no-new-privileges</code>,
                 all capabilities dropped and a read-only root filesystem. The database lives in its own{" "}
                 <code className="font-mono text-[12px]">/data</code> volume, separate from{" "}
                 <code className="font-mono text-[12px]">/toolspace</code>; no Docker socket is mounted, only port 3000 is

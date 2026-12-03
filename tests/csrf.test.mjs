@@ -24,7 +24,7 @@ test("fixed-time valid token round trips, is unique, and enforces exact expiry",
   await withEnv({ APPROVAL_TOKEN_SECRET: SECRET }, async () => {
     const first = issueToolCsrfToken(NOW);
     const second = issueToolCsrfToken(NOW);
-    assert.match(first, /^radof-csrf-v1\.\d{13}\.[A-Za-z0-9_-]{20,24}\.[a-f0-9]{64}$/);
+    assert.match(first, /^kirin-csrf-v1\.\d{13}\.[A-Za-z0-9_-]{20,24}\.[a-f0-9]{64}$/);
     assert.notEqual(first, second);
     assert.equal(verifyToolCsrfToken(first, NOW), true);
     assert.equal(verifyToolCsrfToken(first, NOW + TOOL_CSRF_TTL_MS - 1), true);
@@ -38,7 +38,7 @@ test("wrong prefix, part count, random, and signature are rejected", async () =>
   await withEnv({ APPROVAL_TOKEN_SECRET: SECRET }, async () => {
     const token = issueToolCsrfToken(NOW);
     const parts = token.split(".");
-    assert.equal(verifyToolCsrfToken(token.replace("radof-csrf-v1", "radof-csrf-v2"), NOW), false);
+    assert.equal(verifyToolCsrfToken(token.replace("kirin-csrf-v1", "kirin-csrf-v2"), NOW), false);
     assert.equal(verifyToolCsrfToken(parts.slice(0, 3).join("."), NOW), false);
     assert.equal(verifyToolCsrfToken(`${token}.extra`, NOW), false);
     assert.equal(verifyToolCsrfToken(`${parts[0]}.${parts[1]}.!.${parts[3]}`, NOW), false);

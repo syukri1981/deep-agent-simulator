@@ -818,11 +818,11 @@ export default function ModWorkspaceConsole({ botId, botName, botTitle, employee
     syncTheme();
     const themeObserver = new MutationObserver(() => syncTheme());
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
-    window.addEventListener("radof-theme", syncTheme);
+    window.addEventListener("kirin-theme", syncTheme);
     window.addEventListener("storage", syncTheme);
     return () => {
       themeObserver.disconnect();
-      window.removeEventListener("radof-theme", syncTheme);
+      window.removeEventListener("kirin-theme", syncTheme);
       window.removeEventListener("storage", syncTheme);
     };
   }, []);

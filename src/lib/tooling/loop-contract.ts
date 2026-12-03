@@ -68,7 +68,7 @@ export function toolHarnessFlagLines(env: Record<string, string | undefined>): T
 export function pendingApprovalNotice(summary: string, requestId: string, delivered: boolean): string {
   const text = delivered
     ? `${summary} An approval notice is on its way to the workspace operator; nothing runs until it is approved on the tool approvals page.`
-    : `${summary} The operator must open Tool approvals in RADOF-Ai to approve it; no approval notice could be sent.`;
+    : `${summary} The operator must open Tool approvals in KIRIN to approve it; no approval notice could be sent.`;
   const reference = ` Request ${requestId}.`;
   return `${text}${reference}`.slice(0, MAX_BUDGET_MESSAGE_LENGTH);
 }

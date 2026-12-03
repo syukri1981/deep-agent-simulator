@@ -1,5 +1,5 @@
 /**
- * The seven SDLC phases RADOF-Ai tracks for every project.
+ * The seven SDLC phases KIRIN tracks for every project.
  *
  * The model follows IBM's "What is the software development life cycle (SDLC)?"
  * (https://www.ibm.com/think/topics/sdlc): Planning, Analysis, Design, Coding,
@@ -50,7 +50,7 @@ export const GATE_VERDICTS: readonly VerificationVerdict[] = [
 const commonPhaseCriteria = (phase: string): PhaseCriterion[] => [
   {
     id: `${phase}.verification-verdict`,
-    text: "The phase RADOF/RASQ verdict is Verified, or the blocking verdict has an applicable recorded human risk acceptance.",
+    text: "The phase KIRIN/RASQ verdict is Verified, or the blocking verdict has an applicable recorded human risk acceptance.",
     evidenceKind: "rasq_verdict",
     mode: "deterministic",
     severity: "blocking",

@@ -14,7 +14,7 @@ export default async function LoginPage() {
     return (
       <main className="min-h-dvh bg-paper px-4 py-10 sm:grid sm:place-items-center sm:px-6">
         <section className="card mx-auto w-full max-w-md p-6 sm:p-8">
-          <p className="eyebrow">RADOF-Ai · Unauthenticated demo</p>
+          <p className="eyebrow">KIRIN · Unauthenticated demo</p>
           <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Authentication is disabled</h1>
           <p role="status" aria-live="polite" className="mt-4 rounded-xl border border-clay-300 bg-clay-100 px-4 py-3 text-sm leading-relaxed text-clay-900">
             Demo mode — role and CEO gates are advisory. Do not use this mode with real or private data. Clean starts, audit/AI-call archiving and retention-policy changes, and enabling AI body capture are unavailable. No staff session or account identity is active.
@@ -35,7 +35,7 @@ export default async function LoginPage() {
         <div className="grid size-12 place-items-center rounded-2xl bg-mint-400 font-display text-lg font-extrabold text-on-accent" aria-hidden="true">
           R
         </div>
-        <p className="eyebrow mt-6">RADOF-Ai · Workspace access</p>
+        <p className="eyebrow mt-6">KIRIN · Workspace access</p>
         <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">
           {session?.mustChangePassword ? "Set your permanent sign-in" : "Sign in to the workspace"}
         </h1>

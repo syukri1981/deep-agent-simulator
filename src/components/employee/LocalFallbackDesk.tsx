@@ -64,7 +64,7 @@ export default function LocalFallbackDesk() {
   return (
     <section className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3" aria-labelledby="local-fallback-heading">
       <div className="flex items-center justify-between gap-3">
-        <div><h3 id="local-fallback-heading" className="text-[11px] font-bold text-ink">RATIH local fallback</h3><p className="mt-0.5 text-[10px] text-ink-3">Manual department handoff; no AI worker or external action runs.</p></div>
+        <div><h3 id="local-fallback-heading" className="text-[11px] font-bold text-ink">KIRIN local fallback</h3><p className="mt-0.5 text-[10px] text-ink-3">Manual department handoff; no AI worker or external action runs.</p></div>
         <div className="flex items-center gap-2"><span className="rounded-full bg-amber-100 px-2 py-1 text-[9px] font-bold uppercase text-amber-900">Human-led</span><button type="button" onClick={() => void refresh()} aria-label="Refresh local fallback queue" className="grid size-7 place-items-center rounded-lg border border-amber-200 bg-white/70 text-ink-2 hover:text-ink"><RefreshCw size={12} /></button></div>
       </div>
       {loading ? <p className="mt-2 flex items-center gap-2 text-[10px] text-ink-3"><LoaderCircle size={12} className="animate-spin" /> Loading department queue…</p> : null}

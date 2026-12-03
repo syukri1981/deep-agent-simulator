@@ -1,6 +1,6 @@
 /**
  * The simulated finance viewpoint, persisted in a cookie exactly like the project board's
- * `radof-project-role`. It decides what `/finance` shows and whether the budget and ledger
+ * `kirin-project-role`. It decides what `/finance` shows and whether the budget and ledger
  * forms are available; the server re-reads it for every write.
  *
  * This is a *simulation* control, not authentication. Staff pages and writes separately

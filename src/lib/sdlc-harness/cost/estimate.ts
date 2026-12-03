@@ -9,7 +9,7 @@
  * is never emitted, and no cost/savings percentage is ever derived here.
  */
 
-export const ESTIMATE_METHOD = "ratih-obs-estimate.v1";
+export const ESTIMATE_METHOD = "kirin-obs-estimate.v1";
 export const ESTIMATE_CONFIDENCE = "provider-usage-staff-pricing";
 
 /** The subset of a `model_pricing` row the estimator needs. */

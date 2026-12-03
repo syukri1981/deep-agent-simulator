@@ -1,5 +1,5 @@
 /**
- * `rasq-client.ts` — the ONLY file in RADOF-Ai that knows RASQ-Ai.
+ * `rasq-client.ts` — the ONLY file in KIRIN that knows RASQ-Ai.
  *
  * It knows RASQ's URLs (`/api/health`, `/api/workflows`, `/api/runs`), RASQ's
  * status strings (`error → failed → needs-review → warning → passed → skipped`)
@@ -272,7 +272,7 @@ export async function fetchRasqSnapshot(
   });
 
   const snapshot: VerificationSnapshot = {
-    contractVersion: "radof-verification.v1",
+    contractVersion: "kirin-verification.v1",
     fetchedAt: new Date().toISOString(),
     source: { system: "rasq-ai", version: health.version ?? "", baseRef: "local" },
     target: { ref: target.ref, name: target.name, surface: target.surface },

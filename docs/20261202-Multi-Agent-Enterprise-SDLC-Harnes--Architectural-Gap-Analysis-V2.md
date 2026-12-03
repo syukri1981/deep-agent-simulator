@@ -1,4 +1,4 @@
-# Multi-Agent Enterprise SDLC Harness — Architectural Gap Analysis V2 (RATIH + Hybrid DeepAgents)
+# Multi-Agent Enterprise SDLC Harness — Architectural Gap Analysis V2 (KIRIN + Hybrid DeepAgents)
 
 ```text
 Version:    20261202T025906Z
@@ -15,7 +15,7 @@ Reference:  https://github.com/langchain-ai/deepagents (Python SDK) & https://gi
 
 ## Executive Summary: Architectural Gap Analysis
 
-**RATIH / RADOF-Ai** (`syukri1981/deep-agent-simulator`) already implements **enterprise governance primitives** that raw LangChain DeepAgents intentionally leaves out of scope (per DeepAgents' `THREAT_MODEL.md`, DeepAgents follows a *"trust the LLM; enforce boundaries at the tool/sandbox level"* model):
+**KIRIN / KIRIN** (`syukri1981/deep-agent-simulator`) already implements **enterprise governance primitives** that raw LangChain DeepAgents intentionally leaves out of scope (per DeepAgents' `THREAT_MODEL.md`, DeepAgents follows a *"trust the LLM; enforce boundaries at the tool/sandbox level"* model):
 
 * **Keep as-is (do not replace):**
   * Frozen, code-owned tool registry (`src/lib/tooling/registry.ts`) with `Object.freeze` and stripped internal adapter references.
@@ -28,10 +28,10 @@ Reference:  https://github.com/langchain-ai/deepagents (Python SDK) & https://gi
 
 This merge does not prove production readiness. Human-gated adapter/public-HTTPS smoke, any required sensitive-path reviews, required-check branch protection, and the separately owned critical npm audit finding remain explicit operational/governance items. Phase 1 planning must re-check their live status rather than assuming that merge or green CI closed them.
 
-However, **RATIH's agent execution runtime is currently stateless, single-turn, and single-agent**:
+However, **KIRIN's agent execution runtime is currently stateless, single-turn, and single-agent**:
 
 1. **No graph persistence or resumable interrupts:** In `src/lib/tooling/chat-loop.ts` (`MAX_PROVIDER_ROUNDS = 10`), when a write-class tool enters `awaiting_approval`, the model loop **terminates**. When an authenticated human approves via `/api/tool-approvals/[requestId]`, `src/lib/tooling/approval-chat-resume.ts` looks up an **in-memory `globalThis.__radofPendingApprovalChats` `Map`** (lost on container restart) and appends a static `source: "local"` summary string to `chat_messages`—**the agent never wakes back up to continue its multi-step SDLC plan**.
-2. **Simulated vs. real multi-agent delegation:** `src/lib/meetings.ts` (`conveneMeeting`), `/api/scrum` (`src/app/api/scrum/route.ts`), and `src/lib/sdlc-reports.ts` make **a single LLM call** from the convenor's or lead's model to *roleplay* an entire multi-person transcript (`Write the transcript now as Name: turn lines`). Furthermore, `scripts/sql/product-delivery-swarm.sql` (`RATIH Delivery CTO` + `Architecture`, `DevSecOps`, and `SQA` Managers) is purely prompt/context seeding with zero runtime sub-agent spawning, and `src/lib/agent-swarm.ts` is only a 3-second-timeout fire-and-forget proxy to an external container API.
+2. **Simulated vs. real multi-agent delegation:** `src/lib/meetings.ts` (`conveneMeeting`), `/api/scrum` (`src/app/api/scrum/route.ts`), and `src/lib/sdlc-reports.ts` make **a single LLM call** from the convenor's or lead's model to *roleplay* an entire multi-person transcript (`Write the transcript now as Name: turn lines`). Furthermore, `scripts/sql/product-delivery-swarm.sql` (`KIRIN Delivery CTO` + `Architecture`, `DevSecOps`, and `SQA` Managers) is purely prompt/context seeding with zero runtime sub-agent spawning, and `src/lib/agent-swarm.ts` is only a 3-second-timeout fire-and-forget proxy to an external container API.
 3. **Naive context & memory scaling:** `src/lib/ai.ts` (`normaliseTurns`) hard-slices turn history to `6,000` characters, and `src/lib/chat-context.ts` (`refreshConversationMemory`) truncates aged turns to `125` characters joined by `" | "` up to `1,200` characters. Long-horizon SDLC work loses critical architectural, code, and test details immediately.
 
 ---
@@ -83,12 +83,12 @@ The 10 improvements below remain the long-term roadmap, but each is scoped by th
 ### 2. Turn the Seeded Delivery Swarm (`CTO` → `Arch` / `DevSecOps` / `SQA`) into Real Isolated Sub-Agents — **Phase 3**
 
 * **Current bottleneck:**
-  * `scripts/sql/product-delivery-swarm.sql` defines a strong 4-role enterprise SDLC topology (`RATIH Delivery CTO` + `Architecture`, `DevSecOps`, and `SQA` Managers), and `src/lib/meetings.ts` / `src/lib/sdlc-reports.ts` simulate collaboration, **but no bot can actually spawn or delegate work to another bot with an isolated context window**. One LLM writes a single script pretending to be every participant.
-  * `src/lib/agent-swarm.ts` (`swarmFetch`) aborts requests after a hard `3_000` ms timeout and has no callback/polling mechanism to return worker artifacts into RATIH's SDLC workflow.
+  * `scripts/sql/product-delivery-swarm.sql` defines a strong 4-role enterprise SDLC topology (`KIRIN Delivery CTO` + `Architecture`, `DevSecOps`, and `SQA` Managers), and `src/lib/meetings.ts` / `src/lib/sdlc-reports.ts` simulate collaboration, **but no bot can actually spawn or delegate work to another bot with an isolated context window**. One LLM writes a single script pretending to be every participant.
+  * `src/lib/agent-swarm.ts` (`swarmFetch`) aborts requests after a hard `3_000` ms timeout and has no callback/polling mechanism to return worker artifacts into KIRIN's SDLC workflow.
 * **DeepAgents improvement:**
   * Implement DeepAgents' `SubAgentMiddleware` (`task` tool) for synchronous specialist reviews and `AsyncSubAgentMiddleware` (`start_async_task` / `check_async_task` + `_parent_notifier`) for long-running background SDLC tasks.
 * **Concrete repository changes:**
-  * Create `src/lib/sdlc-harness/subagents.ts` that compiles each active RATIH `AgentDTO` staffed on a project (`project_members`) into a declarative `SubAgent` specification bound to:
+  * Create `src/lib/sdlc-harness/subagents.ts` that compiles each active KIRIN `AgentDTO` staffed on a project (`project_members`) into a declarative `SubAgent` specification bound to:
     1. Its own `ai_models` record (`provider`, `modelId`, `keySlot`—enforcing multi-model diversity as already modeled in `src/components/employee/AgentSwarmControl.tsx`'s 3-distinct-model rule).
     2. Its own rank-scoped context (`visibleContexts(ws.contexts, subagent.rank)`—enforcing strict information barriers between `c_level`, `manager`, and `staff`!).
     3. Its own MCP tool principal (`principal = { agentId: subagent.id, source: "ai" }`) so every sub-agent tool call is authorized and recorded in `ai_calls` and `tool_execution_requests` under the **sub-agent's own identity**, never inheriting the parent CTO's rank.
@@ -101,15 +101,15 @@ The 10 improvements below remain the long-term roadmap, but each is scoped by th
 
 * **Current bottleneck:**
   * DeepAgents relies on a rich filesystem (`ls`, `read_file` with line offsets, `write_file`, `edit_file` exact string replacement, `glob`, `grep`) as externalized working memory for code and specifications.
-  * RATIH's `src/lib/tooling/adapters/files.ts` only supports whole-file `files.read` / `files.create` / `files.update` (capped at `50,000` bytes, no line-range reads, no surgical `edit`, no `glob` or `grep`), and **every file write blocks on human approval**—making iterative multi-step drafting or code refactoring impractical.
+  * KIRIN's `src/lib/tooling/adapters/files.ts` only supports whole-file `files.read` / `files.create` / `files.update` (capped at `50,000` bytes, no line-range reads, no surgical `edit`, no `glob` or `grep`), and **every file write blocks on human approval**—making iterative multi-step drafting or code refactoring impractical.
 * **DeepAgents improvement:**
-  * Adopt DeepAgents' `CompositeBackend` + `FilesystemPermission` path-prefix routing over RATIH's storage tiers.
+  * Adopt DeepAgents' `CompositeBackend` + `FilesystemPermission` path-prefix routing over KIRIN's storage tiers.
 * **Concrete repository changes:**
   * Implement `src/lib/sdlc-harness/composite-backend.ts` mounting distinct trust zones by path prefix:
     * `/scratch/` → `StateBackend` (ephemeral per-thread scratchpad and drafts; **auto-allowed read/write** with zero human approval friction so agents can freely iterate on specs, threat models, and Mermaid diagrams).
     * `/memories/` → `StoreBackend` backed by a new `agent_long_term_memories` SQLite table scoped by `(projectId, department)` or `agentId`.
     * `/contexts/` → Read-only virtual mount over `context_documents` dynamically filtered by the calling bot's `rank` (`src/lib/contexts.ts`).
-    * `/artifacts/<project_code>/<phase>/` → Versioned SDLC deliverables (`project_reports`, ADRs, test matrices); drafts write cleanly, while **promoting/publishing** an artifact to an official phase gate triggers RATIH's human approval workflow.
+    * `/artifacts/<project_code>/<phase>/` → Versioned SDLC deliverables (`project_reports`, ADRs, test matrices); drafts write cleanly, while **promoting/publishing** an artifact to an official phase gate triggers KIRIN's human approval workflow.
     * `/toolspace/` → Routed through `src/lib/tooling/adapters/files.ts` with `FilesystemPermission` policies and mandatory human approval for external host-mounted mutations.
   * Add `files.grep`, `files.glob`, `files.read_range` (`offset`, `limit`), and `files.edit` (`old_text` → `new_text` with `expectedHash` optimistic concurrency, extending the hash locking already in `files.ts`) to `src/lib/tooling/adapters/files.ts` and `src/lib/tooling/registry.ts`.
 
@@ -121,7 +121,7 @@ The 10 improvements below remain the long-term roadmap, but each is scoped by th
   * In `src/lib/project-phase-service.ts` (`writeProjectPhaseStatus`), marking any of the 7 SDLC phases (`planning` → `analysis` → `design` → `coding` → `testing` → `deployment` → `maintenance`) as `completed` automatically starts the next phase with **zero programmatic check** that required deliverables exist, that SQA/DevSecOps reviewed them, or that RASQ verification (`src/lib/verification/verdict.ts`) isn't `failed`, `stale`, or `absent`.
   * The strict SDLC gate contracts in `scripts/sql/product-delivery-swarm.sql` exist only as advisory prompt text.
 * **DeepAgents improvement:**
-  * Combine DeepAgents' **`RubricMiddleware`** (an independent grader sub-agent that evaluates transcripts and artifacts against structured criteria and emits `satisfied | needs_revision | failed`, iterating up to `max_iterations`) with RATIH's deterministic `projectVerdict()` (`src/lib/verification/verdict.ts`).
+  * Combine DeepAgents' **`RubricMiddleware`** (an independent grader sub-agent that evaluates transcripts and artifacts against structured criteria and emits `satisfied | needs_revision | failed`, iterating up to `max_iterations`) with KIRIN's deterministic `projectVerdict()` (`src/lib/verification/verdict.ts`).
 * **Concrete repository changes:**
   * Codify phase exit rubrics in `src/lib/sdlc.ts` (extending `SDLC_PHASES[i].reviewFocus` into typed `Criterion[]` per phase—e.g., *Design* requires component boundaries, ADR, and threat model with mitigation owners; *Testing* requires requirements-to-test traceability + `projectVerdict === "verified"`).
   * Attach `RubricMiddleware` configured with an **independent SQA/Audit model slot** (enforcing `docs/agentic-change-request-workflow.md` §9: *"Can the implementing agent also be the reviewer? No."*) before an agent may submit `db.phases.update(status: "review" | "completed")`.
@@ -170,7 +170,7 @@ The 10 improvements below remain the long-term roadmap, but each is scoped by th
 ### 8. Replace Host-Coupled Tool Execution with Isolated Container Sandboxes — **Phase 2**
 
 * **Merged Phase 0 baseline, not a new Phase 1 fix:** `cli.run` already fails closed without `TOOL_CLI_ALLOWLIST`, resolves the executable and realpath-confined cwd under `TOOLSPACE_ROOT`, and supplies a minimal child environment without provider/MCP/approval/database/session secrets. `http.browse` already validates DNS answers per request, uses pinned guarded connections with manual redirects, validates each hop, blocks credentials/proxy bypass, and treats private/local opt-in as development-only. The frozen 17-tool invariant and Node 20/22 CI/security tests are merged. Any further adapter defect requires new reproduction evidence and its own fix CR.
-* **Required Phase 2 improvement:** Implement and review a sandbox boundary before coding/verification agents execute shell commands. Ephemeral per-project workers must mount only the intended target workspace, receive no control-plane credentials, have explicit resource/timeout/network policy, and prevent container/namespace escape or access to RATIH's database.
+* **Required Phase 2 improvement:** Implement and review a sandbox boundary before coding/verification agents execute shell commands. Ephemeral per-project workers must mount only the intended target workspace, receive no control-plane credentials, have explicit resource/timeout/network policy, and prevent container/namespace escape or access to KIRIN's database.
 * **Minimum controls:** Read-only control-plane configuration, separately provisioned least-privilege worker identity, isolated temporary state, bounded output/logs, tested cancellation and cleanup, and explicit allowed commands/build dependencies. Preserve Phase 0's CLI/HTTP security invariants rather than routing around them.
 * **Phase 1 boundary:** The minimal Python sidecar does not expose `execute`, arbitrary code/shell, host mounts, target-repository credentials, or unrestricted network access. Coding agents, verifier agents, and broader network egress are not prerequisites for Phase 1A or 1B.
 

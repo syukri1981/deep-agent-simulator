@@ -24,7 +24,7 @@ import {
   type VoicePrefs,
 } from "@/components/employee/voice";
 
-const STORAGE_KEY = "radof.employee-chat.v1";
+const STORAGE_KEY = "kirin.employee-chat.v1";
 const SESSION_HEADER = "emp-";
 const SESSION_ID_PATTERN = /^emp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

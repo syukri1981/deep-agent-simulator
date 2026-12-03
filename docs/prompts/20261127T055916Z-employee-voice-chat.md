@@ -1,12 +1,12 @@
 # Employee Voice Chat — Speech-to-Text for `/employee` Workstation
 
-Version: 20261127T055916Z · Status: approved — owner decisions resolved 2026-11-27; implemented on `arena/17afcb97-ratih` · Supersedes: 20261127T024828Z-employee-voice-chat.md · Type: feature spec
+Version: 20261127T055916Z · Status: approved — owner decisions resolved 2026-11-27; implemented on `arena/17afcb97-kirin` · Supersedes: 20261127T024828Z-employee-voice-chat.md · Type: feature spec
 
 Issued against `main` @ `e4d3c4b` (current branch tip at branch creation). Companion to `20261126T091708Z-employee-view.md` and the plan `20261126T091708Z-cr-employee-view.md`. Verification scenarios live in `docs/change-requests/20261127T055917Z-employee-view-test-scenarios.md` (`Voice-*`).
 
 ## Approved decisions (2026-11-27, owner)
 
-1. **Branch**: new Arena session with its own branch (`arena/17afcb97-ratih`).
+1. **Branch**: new Arena session with its own branch (`arena/17afcb97-kirin`).
 2. **Engine**: browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`). No server round-trip for STT, no per-minute cost, on-device latency. Audio is processed by the browser vendor — accepted knowingly.
 3. **Interaction mode**: full voice turns — tap the mic, speak, and on end-of-speech the final transcript auto-sends. Optional **confirm-before-send**: the bot (TTS) asks "You said: … Send?" and the employee answers **yes/no by voice** before anything is processed. The bot's reply is read aloud (browser `speechSynthesis`, same pattern as `/tour`).
 4. **Languages**: both — browser language (`navigator.language`; id-ID or en-US honoured), with an optional override in the panel (Auto / English / Bahasa Indonesia).
@@ -32,7 +32,7 @@ Issued against `main` @ `e4d3c4b` (current branch tip at branch creation). Compa
 - **Confirm-before-send**: when enabled, after the final transcript the panel enters a `confirming` state; TTS reads back a short confirmation and STT listens for a yes/no; anything else re-asks once, then falls back to tap buttons ("Yes, send" / "No, discard"). Over-length spoken transcripts (> 2,000 chars incl. any typed draft) are kept in the box with an error — never auto-sent.
 - **TTS reply**: speaks the assistant's reply once it is received (employee chat is not streamed); `[[markers]]` are stripped again before read-aloud (already stripped server-side); capped at ~600 chars at a word boundary; cancelled on a new user turn, on Esc, on panel unmount, on closing the "Speak replies" toggle.
 - **Language**: `lang` = override (`id-ID`/`en-US`) ?? `navigator.language`; affects STT only (TTS uses the default voice). Chip shows the active language while listening; the select offers Auto / English / Bahasa Indonesia. STT language also applies to the yes/no confirm listener.
-- **Persistence**: the two toggles and the language override persist per browser in `localStorage` (`radof.employee-chat.voice.v1`); failures are swallowed (private mode) and never block chat.
+- **Persistence**: the two toggles and the language override persist per browser in `localStorage` (`kirin.employee-chat.voice.v1`); failures are swallowed (private mode) and never block chat.
 - **Security/privacy**: voice data never hits our servers; the STT result is just a chat message (existing validation, caps, rate limiter, and employee-principal checks apply). The `EMPLOYEE_VIEW_ENABLED` fail-closed contract is unchanged. No new secrets in `.env.example`.
 - **Browsers**: Chrome/Edge; Safari-ish (webkitSpeechRecognition). Firefox shows the disabled-mic explainer. `getUserMedia` not needed (Web Speech API handles capture); HTTPS or localhost required — called out in README/guide.
 - **Accessibility**: mic is a real button, `aria-pressed`, `aria-label`; `role="switch"` + `aria-checked` toggles; live regions announce listening/confirm/speaking/sent; the HUD pill is `role="status"`; keyboard can always fall back to typing.

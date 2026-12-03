@@ -9,7 +9,7 @@ import { constantTimeTextEqual } from "@/lib/constant-time";
 import { ensureWorkspaceLogin } from "./bootstrap";
 import { isAuthDisabled, isSessionActive, sessionCookieMaxAge } from "./session-rules";
 
-export const STAFF_SESSION_COOKIE = "radof-session";
+export const STAFF_SESSION_COOKIE = "kirin-session";
 export const STAFF_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 

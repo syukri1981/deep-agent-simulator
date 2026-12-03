@@ -8,7 +8,7 @@ export function logSidecarClient(event: string, fields: Record<string, unknown>)
     ts: new Date().toISOString(),
     level: "info",
     event,
-    service: "ratih-control-plane",
+    service: "kirin-control-plane",
     ...fields,
   };
   let line = JSON.stringify(record);

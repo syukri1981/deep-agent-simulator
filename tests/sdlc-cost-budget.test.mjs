@@ -63,7 +63,7 @@ test("cost budgets open the 3C breaker and resume only by recorded decision", as
           await db.insert(schema.agentCostPostings).values({
             postingKey: "nobudget:1", entryKind: "cost", callId: "call-nobudget", projectId: 2,
             provider: "openai", modelId: "gpt-test", pricingId: 1, amountMinor: 999_999_999,
-            method: "ratih-obs-estimate.v1", confidence: "provider-usage-staff-pricing",
+            method: "kirin-obs-estimate.v1", confidence: "provider-usage-staff-pricing",
           });
           const status = await budget.checkProjectBudget(db, 2);
           assert.equal(status.ok && status.scope, "no_budget");

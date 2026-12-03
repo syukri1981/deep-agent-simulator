@@ -98,7 +98,7 @@ function providerPrompt(
       : `Write the ${meta.name} report: the activities completed, the deliverable "${meta.deliverable}", the evidence from the board and what the next phase needs. 2 short paragraphs.`;
   const author = authorId === null ? null : ws.agents.find((agent) => agent.id === authorId) ?? null;
   return [
-    `You are ${author ? `${author.name}, ${author.title}` : "the project lead"} at RADOF-Ai${author ? ` (${rankLabel(author.rank)})` : ""}, writing a document for the project ${project.name}.`,
+    `You are ${author ? `${author.name}, ${author.title}` : "the project lead"} at KIRIN${author ? ` (${rankLabel(author.rank)})` : ""}, writing a document for the project ${project.name}.`,
     `Project ${project.name} (${project.code}) — ${project.summary}`,
     `Priority ${facts.priorityLabel}; type ${facts.kind}; lead ${facts.leadName}; team ${facts.teamNames.join(", ") || "nobody assigned"}.`,
     `Board: ${project.tasks.length} tasks, ${project.tasks.filter((task) => task.status === "done").length} done, ${open.length} open, ${blocked.length} blocked${blocked.length ? ` (${blocked.map((task) => task.title).join("; ")})` : ""}.`,
@@ -148,7 +148,7 @@ async function writeArtifact(params: {
       model.modelId,
       systemPrompt,
       [{ role: "user", content: userTurn }],
-      `radof-sdlc-${project.id}-${phase}-${kind}-${new Date().toISOString().slice(0, 10)}`,
+      `kirin-sdlc-${project.id}-${phase}-${kind}-${new Date().toISOString().slice(0, 10)}`,
       {
         defaultUserAgent: workspace.requestOptions.defaultUserAgent,
         workflow: "sdlc_report",

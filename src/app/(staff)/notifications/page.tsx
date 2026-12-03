@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Inbox" };
 const FILTERS: InboxFilter[] = ["all", "unread", "read", "dismissed"];
 
 /**
- * A bot's inbox. Whose inbox is a simulated view held in a cookie (`radof-inbox-bot`);
+ * A bot's inbox. Whose inbox is a simulated view held in a cookie (`kirin-inbox-bot`);
  * rows are written by the real events the hierarchy already governs.
  */
 export default async function NotificationsPage({

@@ -243,7 +243,7 @@ export default function AppShell({
         aria-label="Primary"
         className="fixed inset-y-0 left-0 z-40 hidden w-[88px] flex-col items-center border-r border-line bg-surface py-5 backdrop-blur-xl lg:flex"
       >
-        <Link href="/" aria-label="RADOF-Ai office" className="rounded-2xl">
+        <Link href="/" aria-label="KIRIN office" className="rounded-2xl">
           <BrandMark />
         </Link>
         <ul className="mt-8 flex flex-1 flex-col items-center gap-1 overflow-y-auto pb-2">
@@ -274,7 +274,7 @@ export default function AppShell({
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-surface px-4 backdrop-blur-xl lg:hidden">
         <Link href="/" className="flex items-center gap-2.5 rounded-lg">
           <BrandMark size={30} />
-          <span className="font-display text-lg font-bold tracking-tight text-ink">RADOF-Ai</span>
+          <span className="font-display text-lg font-bold tracking-tight text-ink">KIRIN</span>
         </Link>
         <div className="flex items-center gap-1.5">
           <Link

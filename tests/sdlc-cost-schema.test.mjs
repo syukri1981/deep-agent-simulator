@@ -54,13 +54,13 @@ test("3E cost schema migration is additive, repeatable and enforces ledger keys"
 
     // Unique posting key: duplicate rejected, distinct key accepted.
     const posting = {
-      postingKey: "call-1:ratih-obs-estimate.v1:p1",
+      postingKey: "call-1:kirin-obs-estimate.v1:p1",
       callId: "call-1",
       provider: "openai",
       modelId: "gpt-test",
       pricingId: 1,
       amountMinor: 12_345,
-      method: "ratih-obs-estimate.v1",
+      method: "kirin-obs-estimate.v1",
       confidence: "provider-usage-staff-pricing",
     };
     await db.insert(schema.agentCostPostings).values(posting);
@@ -68,30 +68,30 @@ test("3E cost schema migration is additive, repeatable and enforces ledger keys"
       () => db.insert(schema.agentCostPostings).values({ ...posting, amountMinor: 999 }),
       "duplicate posting key must be rejected",
     );
-    await db.insert(schema.agentCostPostings).values({ ...posting, postingKey: "call-2:ratih-obs-estimate.v1:p1", callId: "call-2" });
+    await db.insert(schema.agentCostPostings).values({ ...posting, postingKey: "call-2:kirin-obs-estimate.v1:p1", callId: "call-2" });
 
     // Promotion markers: exactly one per source posting; cost rows carry NULL promotes key
     // (two cost rows above already prove many NULLs are allowed by the unique index).
     await db.insert(schema.agentCostPostings).values({
-      postingKey: "promote:call-1:ratih-obs-estimate.v1:p1",
+      postingKey: "promote:call-1:kirin-obs-estimate.v1:p1",
       entryKind: "promotion",
-      promotesPostingKey: "call-1:ratih-obs-estimate.v1:p1",
+      promotesPostingKey: "call-1:kirin-obs-estimate.v1:p1",
       callId: "call-1",
       provider: "openai",
       modelId: "gpt-test",
-      method: "ratih-promotion.v1",
+      method: "kirin-promotion.v1",
       confidence: "staff-action",
       amountMinor: null,
     });
     await assert.rejects(
       () => db.insert(schema.agentCostPostings).values({
-        postingKey: "promote:call-1:ratih-obs-estimate.v1:p1:dup",
+        postingKey: "promote:call-1:kirin-obs-estimate.v1:p1:dup",
         entryKind: "promotion",
-        promotesPostingKey: "call-1:ratih-obs-estimate.v1:p1",
+        promotesPostingKey: "call-1:kirin-obs-estimate.v1:p1",
         callId: "call-1",
         provider: "openai",
         modelId: "gpt-test",
-        method: "ratih-promotion.v1",
+        method: "kirin-promotion.v1",
         confidence: "staff-action",
         amountMinor: null,
       }),

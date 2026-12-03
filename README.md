@@ -1,11 +1,11 @@
-# RATIH — RAdius agenTIc Harness
+# KIRIN — Knowledge-driven Intelligence for Rapid Improvement and New possibilities
 
 > A self-hosted, single-workspace **AI-enterprise operations console**: a three-dimensional office of AI bot-employees — with personas, skills and models — that delivers real projects through a seven-phase SDLC, tracks finance and audit truthfully, and may touch external systems **only through a human-approved, one-shot tool harness**.
 
 [![License](https://img.shields.io/badge/license-proprietary-lightgrey)](LICENSE)
 [![Stack](https://img.shields.io/badge/stack-Next.js%2016%20%C2%B7%20React%2019%20%C2%B7%20TypeScript-black)](#tech-stack)
 
-Internal product of **PT Radius Data Solusi**. The deployed app, Docker image and environment variables use the **RADOF-Ai** brand (`radof-ai`, `TOOLSPACE_ROOT`, `radof-tool`, `radof-mcp`); the repository, package and database files use **ratih**. They are the same system.
+Internal product of **PT Radius Data Solusi**. The deployed app, Docker image and environment variables use the **KIRIN** brand (`kirin`, `TOOLSPACE_ROOT`, `kirin-tool`, `kirin-mcp`); the repository, package and database files use **kirin**. They are the same system.
 
 ---
 
@@ -37,7 +37,7 @@ Internal product of **PT Radius Data Solusi**. The deployed app, Docker image an
 
 ## What this is
 
-RATIH is a deliberately **opinionated simulation running on real discipline**. Bots are not decoration: they hold titles, ranks, skills and models; they run stands-ups, open projects, write reports and hold meetings; their work rolls up into the same ledgers, audit trails and notification inbox a human organization would keep.
+KIRIN is a deliberately **opinionated simulation running on real discipline**. Bots are not decoration: they hold titles, ranks, skills and models; they run stands-ups, open projects, write reports and hold meetings; their work rolls up into the same ledgers, audit trails and notification inbox a human organization would keep.
 
 The same rigor is applied to the bots' hands. The **controlled tool harness** is the only path by which a bot (or a remote caller) may affect anything outside the database: every write-class tool stops at an authenticated human, executes at most once, and leaves append-only evidence. There is no hidden second executor.
 
@@ -67,7 +67,7 @@ What this is **not**:
 | **Notifications** | Per-bot inbox (read/dismiss) + external fan-out via Telegram, Discord, WhatsApp and e-mail with delivery log | `/notifications` |
 | **Visitors & Tour** | Visitor badges, access codes with expiry, public `/tour` with a guest gate | `/visitors`, `/tour` |
 | **Employee view** | Human employee sign-in at `/employee` (workspace ID + employee ID + password), forced first password change, third-person 3D workstation beside their assigned bot, bot-scoped chat (no tools), read-only open tasks and optional voice turns | `/employee` |
-| **Smart workstation** | Same employee credentials/session; a private editable 5 m × 5 m 3D room (separate from `/office` and `/employee`, with no shared presence), the same RATIH orchestrator, a voxel human and three customizable voxel-fairy avatars; use the dedicated 2D/3D floorplan editor with a live 3D preview beside the 2D plan; add/delete and drag furniture, adjust X/Y/Z position and rotation, and give every monitor/TV its own sandboxed HTML, isolated HTTP(S) URL, or Mermaid content; employee-scoped room/panel preferences plus task, bot-inbox, Gmail, Jira MCP and Agent Swarm panels with explicit integration states | `/smart-workstation` and `/smart-workstation/floorplan` |
+| **Smart workstation** | Same employee credentials/session; a private editable 5 m × 5 m 3D room (separate from `/office` and `/employee`, with no shared presence), the same KIRIN orchestrator, a voxel human and three customizable voxel-fairy avatars; use the dedicated 2D/3D floorplan editor with a live 3D preview beside the 2D plan; add/delete and drag furniture, adjust X/Y/Z position and rotation, and give every monitor/TV its own sandboxed HTML, isolated HTTP(S) URL, or Mermaid content; employee-scoped room/panel preferences plus task, bot-inbox, Gmail, Jira MCP and Agent Swarm panels with explicit integration states | `/smart-workstation` and `/smart-workstation/floorplan` |
 | **Guide** | The in-app architecture guide (Mermaid diagrams, kept in sync with the code) | `/guide` |
 | **Floorplan** | Interactive office floor plan | `/floorplan` |
 | **Account** | Shared-workspace account, password change, theme | `/account` |
@@ -114,7 +114,7 @@ Use `AUTH_DISABLED=1` only for a disposable demo database — it turns off sessi
 
 ### Employee view (optional, off by default)
 
-Employees are the humans who work at the simulated company — one human is registered against exactly one bot on the agent console (owner-CEO only), and signs in at `/employee` or `/smart-workstation` with the same **workspace ID** (`RWS-XXXXXXXX`, non-secret, shown on `/account`), **employee ID** (uuid v4, lowercase) and password. First sign-in forces a permanent password change. `/employee/<employeeId>/workstation` remains the 3D office view with a plain-text chat (no tools, no deep links, no staff routes) and a read-only list of the pair's open tasks. `/smart-workstation` uses the same employee session in its independent private virtual room, with RATIH task and bot-inbox snapshots plus account-scoped room and panel preferences. The linked `/smart-workstation/floorplan` editor uses only that employee's private room data: furniture/accessories can be added or removed, and every item can be directly dragged to a new position in the top-down 2D plan, with a live 3D preview alongside it and matching Y/facing rotation; X/Y/Z position and rotation are editable in the inspector; every item has a 0–360° floor-facing rotation control plus X/Y/Z rotation fields. Each monitor/TV stores its own passive sandboxed HTML document/fragment, isolated HTTP(S) URL, or Mermaid diagram; safe inline CSS and rich semantic/SVG markup are retained, and diagrams scale to the display. Existing layouts convert legacy quarter-turn rotations and shared screen content during load, and subsequent saves use per-item display content. A department manager can connect existing Agent Swarm agents, set per-agent harness/model choices, and revoke links; department scope is checked server-side. Task dispatch is disabled by default until an operator independently verifies that the isolated Agent Swarm runtime enforces a read-only worker policy, then explicitly enables `AGENT_SWARM_ADVISORY_DISPATCH_ENABLED=1`. Dispatch also requires a mapped department lead, at least three mapped workers, and three distinct worker model IDs. The flag is an operator attestation, not an enforcement mechanism. Worker containers must already exist in the isolated Agent Swarm runtime. If Agent Swarm is unavailable or dispatch is disabled, managers can use the RATIH-local human handoff queue: assign bounded instructions to an active same-department employee, who can acknowledge and complete them in the workstation. Local handoffs are not run by AI, are never auto-replayed to Agent Swarm, and are scoped to the employee session. Gmail and Jira MCP remain explicit **setup required** states because their read-only source adapters are not implemented yet; no sample items are represented as live data. Mailpit remains a local development SMTP fixture only. Employees can walk the shared floor (W/A/S/D, drag to look, first- or third-person); their assistant accompanies them, and while signed in they — and their bot — appear live and in sync for staff on the main office console and other signed-in employees. Closing the tab withdraws the avatar within seconds (heartbeats expire after ~15s).
+Employees are the humans who work at the simulated company — one human is registered against exactly one bot on the agent console (owner-CEO only), and signs in at `/employee` or `/smart-workstation` with the same **workspace ID** (`RWS-XXXXXXXX`, non-secret, shown on `/account`), **employee ID** (uuid v4, lowercase) and password. First sign-in forces a permanent password change. `/employee/<employeeId>/workstation` remains the 3D office view with a plain-text chat (no tools, no deep links, no staff routes) and a read-only list of the pair's open tasks. `/smart-workstation` uses the same employee session in its independent private virtual room, with KIRIN task and bot-inbox snapshots plus account-scoped room and panel preferences. The linked `/smart-workstation/floorplan` editor uses only that employee's private room data: furniture/accessories can be added or removed, and every item can be directly dragged to a new position in the top-down 2D plan, with a live 3D preview alongside it and matching Y/facing rotation; X/Y/Z position and rotation are editable in the inspector; every item has a 0–360° floor-facing rotation control plus X/Y/Z rotation fields. Each monitor/TV stores its own passive sandboxed HTML document/fragment, isolated HTTP(S) URL, or Mermaid diagram; safe inline CSS and rich semantic/SVG markup are retained, and diagrams scale to the display. Existing layouts convert legacy quarter-turn rotations and shared screen content during load, and subsequent saves use per-item display content. A department manager can connect existing Agent Swarm agents, set per-agent harness/model choices, and revoke links; department scope is checked server-side. Task dispatch is disabled by default until an operator independently verifies that the isolated Agent Swarm runtime enforces a read-only worker policy, then explicitly enables `AGENT_SWARM_ADVISORY_DISPATCH_ENABLED=1`. Dispatch also requires a mapped department lead, at least three mapped workers, and three distinct worker model IDs. The flag is an operator attestation, not an enforcement mechanism. Worker containers must already exist in the isolated Agent Swarm runtime. If Agent Swarm is unavailable or dispatch is disabled, managers can use the KIRIN-local human handoff queue: assign bounded instructions to an active same-department employee, who can acknowledge and complete them in the workstation. Local handoffs are not run by AI, are never auto-replayed to Agent Swarm, and are scoped to the employee session. Gmail and Jira MCP remain explicit **setup required** states because their read-only source adapters are not implemented yet; no sample items are represented as live data. Mailpit remains a local development SMTP fixture only. Employees can walk the shared floor (W/A/S/D, drag to look, first- or third-person); their assistant accompanies them, and while signed in they — and their bot — appear live and in sync for staff on the main office console and other signed-in employees. Closing the tab withdraws the avatar within seconds (heartbeats expire after ~15s).
 
 Enable it explicitly; a flag that is off has no side effects:
 
@@ -123,7 +123,7 @@ EMPLOYEE_VIEW_ENABLED=1
 # EMPLOYEE_SESSION_TTL_DAYS=7   # integer 1–30, default 7; applied at session creation
 ```
 
-Fail-closed by design: the routes 404/refuse when the flag is off, the employee session is a separate principal from staff auth (separate cookie `radof-employee-session`, revocable, live re-read from the database), the URL must match the signed-in employee, and deactivating the account revokes every live session immediately. Registration, password reset and deactivation append to the employee account event log. See `docs/prompts/20261126T091708Z-employee-view.md` for the binding spec.
+Fail-closed by design: the routes 404/refuse when the flag is off, the employee session is a separate principal from staff auth (separate cookie `kirin-employee-session`, revocable, live re-read from the database), the URL must match the signed-in employee, and deactivating the account revokes every live session immediately. Registration, password reset and deactivation append to the employee account event log. See `docs/prompts/20261126T091708Z-employee-view.md` for the binding spec.
 
 **Voice chat.** The workstation chat supports full voice turns via the browser's Web Speech API — no server round-trip for audio, no per-minute cost. Tap the mic, speak, and the interim transcript renders live in the input; on silence the final transcript auto-sends (or, with **Confirm before send** on — the default — the bot reads back "You said: … Send?" and you answer yes/no by voice (`yes`/`ya`/`iya` vs `no`/`tidak`/`enggak`) or tap the on-screen buttons). **Speak replies** (also on by default) reads the assistant's answer aloud via the browser's speech synthesis, capped at ~600 characters. Voice language follows the browser by default, with an Auto / English / Bahasa Indonesia override; the active language shows while listening, and a "voice active" pill appears in the 3D HUD. Voice audio is processed by the browser vendor — accepted knowingly; the transcript posts as an ordinary chat message (existing 2,000-character cap, rate limiting and employee-principal checks all apply, and no audio is ever stored). Needs Chrome or Edge (or a `webkitSpeechRecognition` browser) over HTTPS or localhost; Firefox shows a disabled mic with an explanation. Esc cancels listening (keeping what you said as a draft) and stops read-aloud. See `docs/prompts/20261127T055916Z-employee-voice-chat.md`.
 
@@ -137,28 +137,28 @@ npm test            # 89 top-level tests / 196 total test cases on the Phase 0 h
 npm run build       # production build — 31 pages and 21 API routes
 
 # Use a new scratch path; never point this check at a developer or production database.
-export DATABASE_URL="file:/tmp/radof-phase0-scratch.db"
+export DATABASE_URL="file:/tmp/kirin-phase0-scratch.db"
 npm run db:migrate
-npm run radof-tool -- health --json
+npm run kirin-tool -- health --json
 ```
 
-`.github/workflows/ci.yml` runs every command above as blocking checks on Node 20 and Node 22, including the scratch migration and operator health check. `radof-tool health` exiting successfully is not proof that default-disabled capabilities are enabled or that the harness is production-ready.
+`.github/workflows/ci.yml` runs every command above as blocking checks on Node 20 and Node 22, including the scratch migration and operator health check. `kirin-tool health` exiting successfully is not proof that default-disabled capabilities are enabled or that the harness is production-ready.
 
-> `npm test` uses `scripts/register-app-loader.mjs`; stdio MCP uses `scripts/radof-mcp-loader.mjs`. Both entry points share TypeScript transpilation and alias/relative resolution, run on Node 20/22, and load the real `server-only` package under `--conditions=react-server`. Test fixtures remain excluded from the production image; the loaders are shipped for the read-only operator and MCP entry points.
+> `npm test` uses `scripts/register-app-loader.mjs`; stdio MCP uses `scripts/kirin-mcp-loader.mjs`. Both entry points share TypeScript transpilation and alias/relative resolution, run on Node 20/22, and load the real `server-only` package under `--conditions=react-server`. Test fixtures remain excluded from the production image; the loaders are shipped for the read-only operator and MCP entry points.
 
 ## Running with Docker
 
 ```bash
-docker compose up --build            # app on :3000, SQLite in the `radof-db` named volume
+docker compose up --build            # app on :3000, SQLite in the `kirin-db` named volume
 docker compose --profile dev up      # additionally starts Mailpit (SMTP sink, inbox on :8025)
 ```
 
 The image is a packaging boundary, **not a trust bypass**:
 
-- Three stages: `deps` (production deps), `build` (full build), `runner` (non-root `radof`, no shell).
+- Three stages: `deps` (production deps), `build` (full build), `runner` (non-root `kirin`, no shell).
 - `read_only: true` root filesystem, `cap_drop: ALL`, `no-new-privileges`, `tmpfs /tmp` (64 MB), only port 3000 published, healthcheck on `/api/health`.
 - Secrets enter **only** at runtime via environment/`.env` — never in layers; the image starts empty and refuses file tooling when `TOOLSPACE_ROOT` is absent.
-- `/toolspace` is the **only** directory the `files.*` capability may touch, bind-mounted from `RADOF_TOOL_HOST_DIR` (defaults to the isolated `./toolspace-dev`). Never mount the repository, home directory, host root, Docker socket or application secrets there.
+- `/toolspace` is the **only** directory the `files.*` capability may touch, bind-mounted from `KIRIN_TOOL_HOST_DIR` (defaults to the isolated `./toolspace-dev`). Never mount the repository, home directory, host root, Docker socket or application secrets there.
 - `docker compose` requires `package-lock.json` for `npm ci`; it was missing from the upstream commit and is restored in this branch.
 
 ## Scripts
@@ -170,7 +170,7 @@ The image is a packaging boundary, **not a trust bypass**:
 | `npm run typecheck` / `npm run lint` | `tsc --noEmit` / `eslint .` |
 | `npm run db:generate` / `npm run db:migrate` | Drizzle-kit: generate a migration from schema changes / apply migrations |
 | `npm run glb:generate` | Regenerate the voxel-bot GLB assets (`scripts/generate-voxel-bot.mjs`) |
-| `npm run radof-tool` | **Read-only operator CLI** over the harness: `health`, `tools list`, `requests list`, `request show <id>`, `audit show <id>` — never writes, never invents identity |
+| `npm run kirin-tool` | **Read-only operator CLI** over the harness: `health`, `tools list`, `requests list`, `request show <id>`, `audit show <id>` — never writes, never invents identity |
 | `npm run mcp:stdio` | Local stdio MCP server exposing the built-in tools (same orchestrator as `/api/mcp`) |
 | `npm run mcp:token` | Mint an HMAC-signed, bot-bound MCP bearer: `npm run mcp:token -- --agent-id <id>` |
 | `npm test` | Node test suite (`tests/*.test.mjs`) using the TypeScript/alias loader in `scripts/register-app-loader.mjs` |
@@ -190,9 +190,9 @@ Most-used variables (details in `.env.example`):
 
 | Group | Variables |
 | --- | --- |
-| Database | `DATABASE_URL` (default `file:./ratih-ai.db`), `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (remote libSQL) |
+| Database | `DATABASE_URL` (default `file:./kirin-ai.db`), `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (remote libSQL) |
 | AI providers | `OPENAI_API_KEY[_2..3]`, `ANTHROPIC_API_KEY[_2]`, `GEMINI_API_KEY[_2]`, `OPENCODE_API_KEY[_2]`, `OPENCODE_PAYG_API_KEY[_2]` |
-| Tool harness | `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_*_ENABLED`, `TOOLSPACE_ROOT`, `TOOL_CLI_ALLOWLIST`, `TOOL_HTTP_ALLOW_PRIVATE`, `RADOF_TOOL_HOST_DIR`, `APPROVAL_TOKEN_SECRET`, `TOOL_APPROVER_EMAILS`, `APP_URL` |
+| Tool harness | `TOOL_HARNESS_ENABLED`, `AI_TOOL_CALLS_ENABLED`, `TOOL_*_ENABLED`, `TOOLSPACE_ROOT`, `TOOL_CLI_ALLOWLIST`, `TOOL_HTTP_ALLOW_PRIVATE`, `KIRIN_TOOL_HOST_DIR`, `APPROVAL_TOKEN_SECRET`, `TOOL_APPROVER_EMAILS`, `APP_URL` |
 | Telegram M3 | `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (≥32), `TOOL_APPROVER_TELEGRAM_IDS` (numeric user ids — never usernames) |
 | Other channels | `DISCORD_*`, `WHATSAPP_*` (or `TWILIO_*`), `EMAIL_*` / `RESEND_API_KEY` / `SENDGRID_API_KEY` / `POSTMARK_API_KEY`, `COMMAND_TOKEN_SECRET` |
 | Verification | `RASQ_BASE_URL`, `RASQ_TIMEOUT_MS`, `TOOL_RASQ_AI_ENDPOINT` (unset = links-only mode, no verdicts recorded) |
@@ -213,7 +213,7 @@ flowchart TD
 
 - `src/lib/**` modules import `server-only`; the client bundle never sees them.
 - Domain services must not import `src/app` or `src/components`. Shared workspace DTO types live in `src/lib/types.ts`. One pre-existing exception remains at `src/lib/notifications/remoteExecution.ts:213-216`; it is outside Phase 0 and is not permission to add new upward imports.
-- Authorization is **re-checked on the server for every write**; the `radof-project-role` cookie selects a simulated view, never an identity. Rank rules (`src/lib/project-policy.ts`, `hierarchy.ts`) decide who may open/archive projects, move SDLC phases, call meetings and read context documents.
+- Authorization is **re-checked on the server for every write**; the `kirin-project-role` cookie selects a simulated view, never an identity. Rank rules (`src/lib/project-policy.ts`, `hierarchy.ts`) decide who may open/archive projects, move SDLC phases, call meetings and read context documents.
 - Migrations are the only DDL path: `drizzle-kit generate` produces `drizzle/<timestamp>_<name>/` (SQL + snapshot), applied by `drizzle-kit migrate` or by the runtime self-migrator on first workspace access.
 
 ### Reading: one workspace DTO
@@ -251,7 +251,7 @@ The harness (`src/lib/tooling/`) is the only path to external effects. It is **c
 - **Private override and scope limits** — exact `TOOL_HTTP_ALLOW_PRIVATE=1` can permit only private/local destinations outside production; `NODE_ENV=production` makes it inert, and reserved/invalid addresses always remain denied. It does not skip DNS or pinning. These controls are **not a container/VM sandbox or application-wide firewall**. An allowlisted executable remains trusted code, realpath checks are not a race-free OS sandbox, and separate outbound paths—including `media.generate_image`, providers, and Agent Swarm—are not covered by this HTTP guard.
 - **One orchestrator** (`orchestrator.ts`) validates the envelope, checks arguments against JSON-schema + prototype-pollution guards, enforces idempotency keys, applies the authorization predicate **twice** (queue entry and pre-execution), and records an event for every transition (`tool_execution_events` is append-only, hashes only).
 - **MCP access** uses the same orchestrator: `/api/mcp` (bearer, HMAC-signed bot tokens minted by `npm run mcp:token`, rotatable via `MCP_AUTH_SECRET`) and `npm run mcp:stdio` for local clients. Rate-limited (`mcp-rate-limit.ts`).
-- **Read-only operator CLI** (`npm run radof-tool`) inspects health, registered policy and individual requests; it cannot approve, execute or write.
+- **Read-only operator CLI** (`npm run kirin-tool`) inspects health, registered policy and individual requests; it cannot approve, execute or write.
 
 ### Approval loop
 
@@ -300,7 +300,7 @@ Schema changes: edit `src/db/schema.ts` → `npm run db:generate` → review the
 
 | Control | Implementation |
 | --- | --- |
-| Staff session | `radof-session` cookie = opaque id; revocable rows in `auth_sessions` with `userAgentHash`; bootstrap via `WORKSPACE_INITIAL_PASSWORD`; shared case-folded login with one unique operator (`auth_users_single_operator_idx`) |
+| Staff session | `kirin-session` cookie = opaque id; revocable rows in `auth_sessions` with `userAgentHash`; bootstrap via `WORKSPACE_INITIAL_PASSWORD`; shared case-folded login with one unique operator (`auth_users_single_operator_idx`) |
 | Edge gate | `src/proxy.ts` middleware: allow-list of public paths; everything else redirects to `/login`; `AUTH_DISABLED=1` bypasses outside production only |
 | Rank/role rules | Re-read server-side on every action (`project-policy.ts`, `hierarchy.ts`); the operator cookie only selects the simulated view |
 | Tool approvals | 24 h signed challenge; SHA-256 hashes only at rest; arguments hash bound at decision; CAS status transition; single executor; per-request event trail |
@@ -309,8 +309,8 @@ Schema changes: edit `src/db/schema.ts` → `npm run db:generate` → review the
 | Telemetry hygiene | `ai_calls` redacts headers to an allowlist; body capture is opt-in, capped and labelled |
 | Audit integrity | Seven trails, append-only; retention **marks** rows (`audit_archive_marks`) — nothing is ever deleted; CSV export is generated from the same query |
 | Demo mode | `AUTH_DISABLED=1` — unauthenticated, advisory gates, clean-start/retention/body-capture writes refused; disposable databases only |
-| Employee sessions | Separate principal (`radof-employee-session` cookie), opaque token, scrypt passwords, forced first change, live DB re-read, atomic revoke on deactivate/reset, per-IP sign-in limit, URL ⇔ principal match; `/smart-workstation` shares this same principal and uses an allowlisted return destination |
-| Smart workstation | Employee preferences are account-scoped; Agent Swarm manager operations resolve manager, target employee and bot department server-side; external API key stays in server environment; task dispatch is fail-closed behind an operator attestation; RATIH fallback handoffs are same-department, session-bound, size-limited and monotonic; Smart Workstation renders an isolated private room and does not publish or poll shared-office presence; room settings are bounded and employee-account-scoped; task bodies are not stored in the orchestration event trail |
+| Employee sessions | Separate principal (`kirin-employee-session` cookie), opaque token, scrypt passwords, forced first change, live DB re-read, atomic revoke on deactivate/reset, per-IP sign-in limit, URL ⇔ principal match; `/smart-workstation` shares this same principal and uses an allowlisted return destination |
+| Smart workstation | Employee preferences are account-scoped; Agent Swarm manager operations resolve manager, target employee and bot department server-side; external API key stays in server environment; task dispatch is fail-closed behind an operator attestation; KIRIN fallback handoffs are same-department, session-bound, size-limited and monotonic; Smart Workstation renders an isolated private room and does not publish or poll shared-office presence; room settings are bounded and employee-account-scoped; task bodies are not stored in the orchestration event trail |
 | Dependencies | `package-lock.json` is committed (restored here); Docker builds with `npm ci`, image runs non-root, read-only |
 
 ## Project structure
@@ -319,7 +319,7 @@ Schema changes: edit `src/db/schema.ts` → `npm run db:generate` → review the
 ├── Dockerfile · compose.yaml      # 3-stage image; non-root, read-only, healthchecked
 ├── drizzle/                       # 33 migration folders (SQL + snapshot) — apply with db:migrate
 ├── glb/ → public/glb/             # avatar/bot sources → served assets (npm run glb:generate)
-├── scripts/                       # radof-tool (read-only CLI), radof-mcp (stdio MCP), QA helpers
+├── scripts/                       # kirin-tool (read-only CLI), kirin-mcp (stdio MCP), QA helpers
 ├── src/
 │   ├── proxy.ts                   # session gate (middleware) — public path allow-list
 │   ├── app/                       # (staff) route group: 26 pages + actions.ts + auth-actions.ts
@@ -346,7 +346,7 @@ Verified on **2026-11-26** against commit `e132615` + this branch's additions (N
 | Boot smoke (flag `EMPLOYEE_VIEW_ENABLED=1`, scratch DB) | ✅ `/api/health` 200; `/employee` gate 200; unauthenticated workstation/password redirect to `/employee`; cookie + `mustChangePassword` → forced change (chat 403); after change → workstation 200 rendering employee + bot; chat GET creates thread, POST answers (local fallback) with `owner_id` NULL; staff-owned `emp-*` thread → 404; staff-format session id → 400; flag off → `/employee` disabled notice, API 404; deactivation revokes access immediately |
 | `npm start` + `GET /api/health` | ✅ `{"ok":true}`; `/` 307 → `/login`; `/login` 200 |
 
-Verified again on **2026-11-27** on branch `arena/17afcb97-ratih` (Node v22.22.3, npm 10.9.8; `npm ci --ignore-scripts` from clean `node_modules`):
+Verified again on **2026-11-27** on branch `arena/17afcb97-kirin` (Node v22.22.3, npm 10.9.8; `npm ci --ignore-scripts` from clean `node_modules`):
 
 | Check | Result |
 | --- | --- |
@@ -363,20 +363,20 @@ Smart workstation verification on **2026-11-27** (Node v22.22.3, npm 10.9.8; cur
 | --- | --- |
 | `npm run typecheck` / `npm run lint` | ✅ both pass |
 | `npm test` | ✅ 16 tests pass (preference compatibility, per-display HTML/URL content and transform bounds, matched 2D/3D yaw, top-down drag bounds, return-target allowlist, department scope, pinned Agent Swarm adapter contracts, dispatch default-off behavior, and local fallback input/state transitions) |
-| `DATABASE_URL=file:/tmp/ratih-smart-room-interactive.db npm run db:migrate` | ✅ all migrations apply on a fresh scratch database, including workstation room preferences, active-mapping uniqueness, fallback queue, and interactive room layout/display migration `20261128210837_slippery_nick_fury` |
+| `DATABASE_URL=file:/tmp/kirin-smart-room-interactive.db npm run db:migrate` | ✅ all migrations apply on a fresh scratch database, including workstation room preferences, active-mapping uniqueness, fallback queue, and interactive room layout/display migration `20261128210837_slippery_nick_fury` |
 | `npm run build` | ✅ passes — 27 pages and 20 API routes; existing Turbopack dynamic-filesystem tracing warnings remain in tool adapters |
 | Boot smoke, `EMPLOYEE_VIEW_ENABLED=1` | ✅ `/smart-workstation` and `/employee` return 200; smart login has its closed `returnTo` value; preferences, swarm, and fallback APIs reject unauthenticated requests with 401; `/api/health` returns `{"ok":true}` |
 | Private floorplan route smoke | ✅ `/smart-workstation/floorplan` returns the employee-session redirect when anonymous; preference PATCH remains unauthorized without the employee session |
 | 2D drag/display rendering walkthrough | ⏳ unit coverage verifies bounded drag translation for every default room item; no authenticated browser walkthrough was available to manually exercise the side-by-side 3D preview, pointer dragging, rotation controls, URL embedding, or large-display HTML/Mermaid rendering |
 | Authenticated manager/employee fallback walkthrough | ⏳ not run; disposable preview has no seeded employee credentials. Local create/read/acknowledge/complete path is covered by bounded-input/state-transition unit tests, but requires a browser test with manager and employee sessions before release |
-| External integration smoke | ⏳ no live Agent Swarm runtime, Gmail OAuth or Jira MCP server configured; Gmail/Jira remain setup-required, Agent Swarm mapping/model controls need operator environment setup, dispatch stays disabled pending a verified runtime read-only policy, and the RATIH-local manual handoff queue is designed to work without the external service |
+| External integration smoke | ⏳ no live Agent Swarm runtime, Gmail OAuth or Jira MCP server configured; Gmail/Jira remain setup-required, Agent Swarm mapping/model controls need operator environment setup, dispatch stays disabled pending a verified runtime read-only policy, and the KIRIN-local manual handoff queue is designed to work without the external service |
 
 Findings from the review, in decreasing severity:
 
 1. **`package-lock.json` was missing** while `Dockerfile`, `compose.yaml` and any `npm ci` flow hard-require it (`COPY package.json package-lock.json ./` fails the build outright). **Restored on this branch** (`npm install` on 2026-11-26; `npm ci --ignore-scripts` now succeeds). If you regenerate the lockfile, keep both files in sync.
 2. **Loader portability (resolved in Phase 0).** The app and MCP entry points now share direct TypeScript transpilation plus alias/relative resolution on Node 20 and 22, with real `server-only` loading. Tests remain excluded from the production image.
 3. **CI workflow added; repository settings remain human-owned.** `.github/workflows/ci.yml` now runs the blocking Node 20/22 matrix. Branch protection, required-check selection and secret scanning are not configured by this change and still require a GitHub administrator.
-4. **Database filename drift**: `.env.example` sets `file:./ratih-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./ratih.db`. Harmless (env wins) but confusing — pick one.
+4. **Database filename drift**: `.env.example` sets `file:./kirin-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./kirin.db`. Harmless (env wins) but confusing — pick one.
 5. **`next.config.ts` carries a personal tunnel origin** (`donated-untrue-hydroxide.ngrok-free.dev`) in `allowedDevOrigins`. Dev-only, but it should be env-driven or removed before exposing a deployed instance.
 6. **Runtime floor (resolved in Phase 0).** `package.json` now requires Node `>=20.18.1`, matching the direct `undici@7.30.2` runtime dependency; CI verifies Node 20 and 22.
 7. **LICENSE is a single line** (`COPYRIGHT © 2026 PT Radius Data Solusi`) — fine for proprietary, but make the all-rights-reserved intent explicit.
@@ -387,7 +387,7 @@ Findings from the review, in decreasing severity:
 
 Naming follows the code's own milestone tags (Dockerfile header, `.env.example`, `tooling/`):
 
-- **M1 — Harness core**: static registry, orchestrator, policy v1, persistence, event trail, MCP transports (`/api/mcp`, `mcp:stdio`), read-only `radof-tool` (PR D). ✅ in tree
+- **M1 — Harness core**: static registry, orchestrator, policy v1, persistence, event trail, MCP transports (`/api/mcp`, `mcp:stdio`), read-only `kirin-tool` (PR D). ✅ in tree
 - **M2 — Approvals & packaging**: signed 24 h e-mail challenges, CAS transitions, 3-stage Dockerfile hardening, compose stack. ✅ in tree
 - **M3 — Telegram approvals**: webhook ingress with secret-token verification, approver allow-list, callback dedupe table. ✅ in tree
 - **Verification — Option C (RASQ-Ai)**: pull-based evidence ingestion into `verification_*`; links-only mode when `RASQ_BASE_URL` is unset. ✅ in tree
@@ -525,7 +525,7 @@ CR-3E adds labeled cost *observations*, not accounting: staff-maintained model p
 `model_pricing` and an append-only `agent_cost_postings` ledger with one row per provider call
 when — and only when — provider usage and an unexpired price both exist. Missing data yields an
 `unknown` result and **no** number; the gap stays derivable from `ai_calls`. Estimates are
-labeled `ratih-obs-estimate.v1` in integer minor units, and promotion into `finance_entries` is
+labeled `kirin-obs-estimate.v1` in integer minor units, and promotion into `finance_entries` is
 a session-gated staff server action (`promoteCostPostingAction`) that is idempotent through a
 promotion marker — there is no UI surface. Budgets read the existing staff-owned
 `project_budgets` row; a breach opens the 3C async pause control (the single breaker path),

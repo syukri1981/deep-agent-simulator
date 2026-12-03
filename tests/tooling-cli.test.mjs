@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 async function toolspace(t) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "radof-cli-test-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "kirin-cli-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   process.env.TOOLSPACE_ROOT = root;
   process.env.TOOL_CLI_ALLOWLIST = "node";
@@ -104,7 +104,7 @@ test("absolute, escaping, missing, file, and prefix-confusion cwd values deny", 
 
 test("a symlinked cwd cannot escape the real toolspace root", async (t) => {
   const root = await toolspace(t);
-  const outside = await mkdtemp(path.join(os.tmpdir(), "radof-cli-outside-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "kirin-cli-outside-"));
   t.after(() => rm(outside, { recursive: true, force: true }));
   await symlink(outside, path.join(root, "escape"), "dir");
   assert.equal((await cliRunTool.authorize({ command: "node", cwd: "escape" })).ok, false);
@@ -154,10 +154,10 @@ test("shell metacharacters remain literal arguments", async (t) => {
 
 test("an allowlisted missing executable maps to not_found", async (t) => {
   await toolspace(t);
-  process.env.TOOL_CLI_ALLOWLIST = "definitely-not-a-real-radof-binary";
+  process.env.TOOL_CLI_ALLOWLIST = "definitely-not-a-real-kirin-binary";
   await assert.rejects(
-    cliRunTool.execute({ command: "definitely-not-a-real-radof-binary" }),
-    (error) => error.category === "not_found" && !error.message.includes("radof-binary"),
+    cliRunTool.execute({ command: "definitely-not-a-real-kirin-binary" }),
+    (error) => error.category === "not_found" && !error.message.includes("kirin-binary"),
   );
 });
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 const valid = () => ({
-  method: "ratih-advisory-grading.v1",
+  method: "kirin-advisory-grading.v1",
   reviewerAgentId: 2,
   model: { id: 1, provider: "openai", modelId: "gpt-test", keySlot: "OPENAI_API_KEY_2" },
   verdict: "needs_revision",

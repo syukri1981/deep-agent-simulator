@@ -796,7 +796,7 @@ export function createOffice(host: HTMLElement, opts: OfficeOptions): OfficeApi 
   box(receptionDesk, 2.82, 0.16, 0.04, C.mint, 0, 0.62, 1.37, false);
   cyl(root, 0.44, 0.44, 0.02, C.mintSoft, 4.3, 0.022, 3.6, false, 36);
   box(root, 2.5, 1.9, 0.14, C.ink, 4.5, 0.95, -1.74);
-  const lobbySign = textPlane("RADOF-Ai", 2.3, 0.7, "#16332a", "#82ddb8");
+  const lobbySign = textPlane("KIRIN", 2.3, 0.7, "#16332a", "#82ddb8");
   lobbySign.position.set(4.5, 1.3, -1.66);
   root.add(lobbySign);
   box(root, 2.2, 0.016, 1.2, C.ink, 2, 0.03, 8.1, false);
@@ -816,7 +816,7 @@ export function createOffice(host: HTMLElement, opts: OfficeOptions): OfficeApi 
   // Street sign
 
   box(root, 3.2, 1.0, 0.3, C.ink, -3.4, 0.3, 11.4);
-  const streetSign = textPlane("RADOF-Ai", 3.0, 0.8, "#16332a", "#ffffff");
+  const streetSign = textPlane("KIRIN", 3.0, 0.8, "#16332a", "#ffffff");
   streetSign.position.set(-3.4, 0.34, 11.56);
   root.add(streetSign);
 
@@ -899,7 +899,7 @@ export function createOffice(host: HTMLElement, opts: OfficeOptions): OfficeApi 
   }
   box(root, 6.2, 0.035, 3.2, 0x9b9481, 0, 0.012, 19, false);
   box(root, 4.7, 0.045, 0.12, fenceColor, 0, 0.72, 17.5, false);
-  const entranceSign = textPlane("RADOF AI · OFFICE GROUNDS", 8.5, 0.9, "#f4f1e7", "#29453a");
+  const entranceSign = textPlane("KIRIN AI · OFFICE GROUNDS", 8.5, 0.9, "#f4f1e7", "#29453a");
   entranceSign.position.set(0, 2.05, 20.35);
   entranceSign.rotation.x = -0.2;
   root.add(entranceSign);

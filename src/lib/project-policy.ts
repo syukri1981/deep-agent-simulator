@@ -23,7 +23,7 @@ export type ActingRole = "cto" | "manager";
 export const ACTING_ROLES: ActingRole[] = ["cto", "manager"];
 
 /** Cookie the dashboard stores the operator's chosen view in. */
-export const ACTING_ROLE_COOKIE = "radof-project-role";
+export const ACTING_ROLE_COOKIE = "kirin-project-role";
 
 export const DEFAULT_ACTING_ROLE: ActingRole = "cto";
 

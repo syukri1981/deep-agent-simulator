@@ -1,4 +1,4 @@
-# RATIH Phase 1B — constrained Python DeepAgents sidecar
+# KIRIN Phase 1B — constrained Python DeepAgents sidecar
 #
 # Build context: ./sidecar. The runtime image contains only the hash-installed
 # dependency set and the sidecar package. It has no database, control-plane,

@@ -6,7 +6,7 @@ import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
  * A page render may not set a cookie (`cookies().set` is only allowed in a Server Action or a
  * Route Handler), so this is a stateless, server-signed token instead of a double-submit cookie:
  *
- *   radof-csrf-v1.<expiresAtMs>.<random>.<hex HMAC-SHA256>
+ *   kirin-csrf-v1.<expiresAtMs>.<random>.<hex HMAC-SHA256>
  *
  * The token is minted by the server for one page load, carries its own expiry (10 minutes) and is
  * only verifiable with `APPROVAL_TOKEN_SECRET`, which lives in the server environment. An
@@ -19,7 +19,7 @@ import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
  */
 export const TOOL_CSRF_FIELD = "csrf_token";
 export const TOOL_CSRF_HEADER = "x-csrf-token";
-const PREFIX = "radof-csrf-v1";
+const PREFIX = "kirin-csrf-v1";
 export const TOOL_CSRF_TTL_MS = 10 * 60 * 1000;
 
 function secret(): string | null {

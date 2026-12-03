@@ -95,7 +95,7 @@ export function enterpriseOrganizationContext(agents: AgentDTO[], organizations:
  */
 export function composeSharedContext({ shared, projects, agents, organizations = [], meetings, now = new Date() }: ComposeInput): string {
   const live = projects.filter((project) => !project.archivedAt);
-  const lines: string[] = ["# RADOF-Ai shared context", ""];
+  const lines: string[] = ["# KIRIN shared context", ""];
   lines.push(
     `_Workspace-wide context for every bot. Composed ${fmtDay(new Date(now).toISOString().slice(0, 10))} from the live records marked below._`,
   );

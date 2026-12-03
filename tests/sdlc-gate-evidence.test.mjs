@@ -31,7 +31,7 @@ test("collector is read-only and the digest is deterministic and sensitive to bo
     await db.insert(schema.verificationLinks).values({ id: 1, projectId: 1, targetRef: "target", targetName: "Target" });
     await db.insert(schema.verificationSnapshots).values({
       id: 1, linkId: 1, fetchedAt: new Date("2026-12-02T11:00:00Z"), targetRef: "target", targetName: "Target",
-      verdict: "verified", verdictMethod: "radof-verification.v1", evidenceDigest: "b".repeat(64),
+      verdict: "verified", verdictMethod: "kirin-verification.v1", evidenceDigest: "b".repeat(64),
     });
     await db.insert(schema.verificationSnapshotRuns).values({
       snapshotId: 1, runRef: "run-1", workflowRef: "wf", executor: "playwright", runVerdict: "passed", statusCountsJson: counts,
@@ -61,7 +61,7 @@ test("collector is read-only and the digest is deterministic and sensitive to bo
         // collectedAt is excluded; bound evidence and method changes are included.
         assert.equal(evaluate.gateEvidenceDigest({ ...first, collectedAt: "2026-12-03T00:00:00.000Z" }), digestA);
         assert.notEqual(evaluate.gateEvidenceDigest({ ...first, phaseUpdatedAt: "2026-12-02T11:30:00.000Z" }), digestA);
-        assert.notEqual(evaluate.gateEvidenceDigest(first, "ratih-phase-gate-criteria.v2"), digestA);
+        assert.notEqual(evaluate.gateEvidenceDigest(first, "kirin-phase-gate-criteria.v2"), digestA);
         assert.equal(evaluate.evaluateGate(first).eligible, true);
       });
     } finally {
@@ -85,7 +85,7 @@ test("stored/recomputed reconciliation fails closed deterministically", async ()
   const run = (statusCounts) => ({ runRef: "r", workflowRef: "w", executor: "playwright", runVerdict: "x", statusCounts, startedAt: null, finishedAt: null });
   const verification = (stored, statusCounts) => [{
     configured: true, linkId: 1, targetRef: "t", targetName: "T", verdict: stored,
-    verdictMethod: "radof-verification.v1", evidenceDigest: "b".repeat(64), fetchedAt: "2026-12-02T11:00:00.000Z",
+    verdictMethod: "kirin-verification.v1", evidenceDigest: "b".repeat(64), fetchedAt: "2026-12-02T11:00:00.000Z",
     snapshotId: 1, truncated: false, runs: [run(statusCounts)],
   }];
   const failedCounts = { passed: 0, failed: 1, warning: 0, needsReview: 0, skipped: 0, error: 0 };

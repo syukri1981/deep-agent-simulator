@@ -167,7 +167,7 @@ test("WP-F2 plan drafting enforces versioning rules, immutability, draft header,
             assert.equal(res.value.planApproved, false);
           });
         });
-      }, "radof-cr-plan-");
+      }, "kirin-cr-plan-");
     } finally {
       audit.setCrGraphAuditSink(null);
     }

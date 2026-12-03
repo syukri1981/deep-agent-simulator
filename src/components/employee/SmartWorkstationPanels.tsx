@@ -125,7 +125,7 @@ export default function SmartWorkstationPanels({ data, preferences, onPreference
             <section className="rounded-2xl border border-line bg-surface p-3.5" aria-labelledby="smart-activity-heading">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2"><Activity size={15} className="text-mint-700" /><h2 id="smart-activity-heading" className="text-[12px] font-bold text-ink">Work activity</h2></div>
-                <span className="rounded-full bg-mint-100 px-2 py-0.5 text-[10px] font-bold text-mint-800">RATIH · current snapshot</span>
+                <span className="rounded-full bg-mint-100 px-2 py-0.5 text-[10px] font-bold text-mint-800">KIRIN · current snapshot</span>
               </div>
               {data.tasks.length ? (
                 <ul className="mt-3 space-y-2">
@@ -182,7 +182,7 @@ export default function SmartWorkstationPanels({ data, preferences, onPreference
                 <div className="flex items-center gap-2"><Users2 size={15} className="text-plum-700" /><h2 id="smart-swarm-heading" className="text-[12px] font-bold text-ink">Agent swarm</h2></div>
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${data.integrations.swarm === "connected" ? "bg-mint-100 text-mint-800" : data.integrations.swarm === "unavailable" ? "bg-clay-100 text-clay-800" : "bg-surface-2 text-ink-3"}`}>{swarmStatusLabel}</span>
               </div>
-              <p className="mt-3 text-[11px] leading-relaxed text-ink-2">{data.integrations.swarm === "connected" ? "The private Agent Swarm API is reachable. Managers may configure existing department agents; no worker is represented as active unless the runtime reports it." : "Agent Swarm is not active. Managers can use the RATIH local handoff queue below, and employees can acknowledge/complete those tasks here. Local handoffs never auto-run or replay to Agent Swarm."}</p>
+              <p className="mt-3 text-[11px] leading-relaxed text-ink-2">{data.integrations.swarm === "connected" ? "The private Agent Swarm API is reachable. Managers may configure existing department agents; no worker is represented as active unless the runtime reports it." : "Agent Swarm is not active. Managers can use the KIRIN local handoff queue below, and employees can acknowledge/complete those tasks here. Local handoffs never auto-run or replay to Agent Swarm."}</p>
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-plum-100/70 px-3 py-2.5 text-[10px] text-plum-800"><Workflow size={14} /><span>Same-department routing · advisory only</span></div>
               <div className="mt-3"><AgentSwarmControl /></div>
             </section>

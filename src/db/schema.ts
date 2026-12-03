@@ -193,7 +193,7 @@ export const visitors = sqliteTable("visitors", {
 export const authUsers = sqliteTable("auth_users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   agentId: integer("agent_id").references(() => agents.id, { onDelete: "set null" }),
-  enterpriseName: text("enterprise_name").notNull().default("RADOF-Ai"),
+  enterpriseName: text("enterprise_name").notNull().default("KIRIN"),
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   passwordSalt: text("password_salt").notNull(),
@@ -753,7 +753,7 @@ export const agentCostPostings = sqliteTable(
     /** Integer minor units; NULL on promotion markers — totals filter `entry_kind`. */
     amountMinor: integer("amount_minor"),
     currency: text("currency").notNull().default("IDR"),
-    /** Estimation method label (cost rows) or `ratih-promotion.v1` (markers). */
+    /** Estimation method label (cost rows) or `kirin-promotion.v1` (markers). */
     method: text("method").notNull(),
     /** Confidence label, e.g. `provider-usage-staff-pricing`; never a bare number. */
     confidence: text("confidence").notNull(),
@@ -815,7 +815,7 @@ export const auditArchiveMarks = sqliteTable(
 );
 
 /**
- * Verification links: a RADOF project's link to one RASQ-Ai test target
+ * Verification links: a KIRIN project's link to one RASQ-Ai test target
  * (0..n per project). No FK cascade to `projects` — removal archives, links
  * stay readable.
  */
@@ -844,7 +844,7 @@ export const verificationSnapshots = sqliteTable("verification_snapshots", {
     .notNull()
     .references(() => verificationLinks.id, { onDelete: "set null" }),
   fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
-  contractVersion: text("contract_version").notNull().default("radof-verification.v1"),
+  contractVersion: text("contract_version").notNull().default("kirin-verification.v1"),
   sourceVersion: text("source_version").notNull().default(""),
   targetRef: text("target_ref").notNull(),
   targetName: text("target_name").notNull(),
@@ -866,7 +866,7 @@ export const verificationSnapshots = sqliteTable("verification_snapshots", {
     .default({ workflows: false, runs: false, runsOmitted: 0 }),
   runsOmitted: integer("runs_omitted").notNull().default(0),
   verdict: text("verdict").notNull(), // verified | failed | inconclusive | stale — stored at write time
-  verdictMethod: text("verdict_method").notNull().default("radof-verification.v1"),
+  verdictMethod: text("verdict_method").notNull().default("kirin-verification.v1"),
   evidenceDigest: text("evidence_digest").notNull().default(""), // sha-256 of the canonical snapshot payload
   actorId: integer("actor_id").references(() => agents.id, { onDelete: "set null" }),
   actorName: text("actor_name").notNull().default(""), // snapped at write — house rule
@@ -1158,7 +1158,7 @@ export const agentSwarmMappings = sqliteTable(
     employeeAccountId: integer("employee_account_id")
       .notNull()
       .references(() => employeeAccounts.id, { onDelete: "cascade" }),
-    ratihAgentId: integer("ratih_agent_id")
+    ratihAgentId: integer("kirin_agent_id")
       .notNull()
       .references(() => agents.id, { onDelete: "cascade" }),
     swarmAgentId: text("swarm_agent_id").notNull(),
@@ -1172,7 +1172,7 @@ export const agentSwarmMappings = sqliteTable(
     uniqueIndex("agent_swarm_mapping_external_active_unique_idx").on(t.swarmAgentId).where(sql`${t.isActive} = 1`),
     uniqueIndex("agent_swarm_mapping_employee_active_unique_idx").on(t.employeeAccountId).where(sql`${t.isActive} = 1`),
     index("agent_swarm_mapping_employee_idx").on(t.employeeAccountId, t.isActive),
-    index("agent_swarm_mapping_ratih_idx").on(t.ratihAgentId, t.isActive),
+    index("agent_swarm_mapping_kirin_idx").on(t.ratihAgentId, t.isActive),
   ],
 );
 
@@ -1182,9 +1182,9 @@ export const employeeFallbackTasks = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     createdByAccountId: integer("created_by_account_id").notNull().references(() => employeeAccounts.id, { onDelete: "cascade" }),
-    createdByRatihAgentId: integer("created_by_ratih_agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
+    createdByRatihAgentId: integer("created_by_kirin_agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
     assignedAccountId: integer("assigned_account_id").notNull().references(() => employeeAccounts.id, { onDelete: "cascade" }),
-    assignedRatihAgentId: integer("assigned_ratih_agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
+    assignedRatihAgentId: integer("assigned_kirin_agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
     department: text("department").notNull(),
     title: text("title").notNull(),
     details: text("details").notNull(),
@@ -1209,10 +1209,10 @@ export const orchestrationEvents = sqliteTable(
     actorEmployeeAccountId: integer("actor_employee_account_id")
       .notNull()
       .references(() => employeeAccounts.id, { onDelete: "cascade" }),
-    actorRatihAgentId: integer("actor_ratih_agent_id")
+    actorRatihAgentId: integer("actor_kirin_agent_id")
       .notNull()
       .references(() => agents.id, { onDelete: "cascade" }),
-    targetRatihAgentId: integer("target_ratih_agent_id")
+    targetRatihAgentId: integer("target_kirin_agent_id")
       .notNull()
       .references(() => agents.id, { onDelete: "cascade" }),
     externalTaskId: text("external_task_id"),

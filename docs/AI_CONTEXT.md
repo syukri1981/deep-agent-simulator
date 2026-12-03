@@ -32,7 +32,7 @@ The workflow (P6) requires naming the context you touch. The real map:
 Violating one of these is a bug even if `typecheck` and `lint` pass.
 
 1. **Dependency direction is one-way:** `src/components` → `src/app` → `src/lib` → `src/db`. `src/lib/**` is `server-only`; it must not import `src/app` or `src/components`. *Check:* `grep -rn "@/app\|@/components" src/lib`. The four pre-existing hits at `src/lib/notifications/remoteExecution.ts:213-216` are a known exception owned by separate work, not a clean bill of health or permission to add more.
-2. **Authorization is re-read server-side on every write.** The `radof-project-role` cookie selects a *view*, never an identity. Rank rules live in `project-policy.ts` and `hierarchy.ts`, not in the client. Tool predicates run at queue entry and again immediately before execution.
+2. **Authorization is re-read server-side on every write.** The `kirin-project-role` cookie selects a *view*, never an identity. Rank rules live in `project-policy.ts` and `hierarchy.ts`, not in the client. Tool predicates run at queue entry and again immediately before execution.
 3. **Append-only tables stay append-only.** Corrections are new rows. The marked tables (`†` in README) have no UPDATE/DELETE path. Tool state transitions use CAS and append ordered events; scratch tests never touch a developer or remote database.
 4. **The tool registry is code-owned.** 21 tools in `src/lib/tooling/registry.ts` (versioned inventory; Phase 2 CR-2A added `files.read_range/glob/grep/edit`), `Object.freeze`d, no runtime registration API. Adding a tool is a code change plus a risk/approval declaration—never configuration.
 5. **Capability flags default off and fail closed.** A flag that is not exactly `"1"` has zero side effects; a secret under 32 chars disables its capability. An unset/blank CLI allowlist denies every command. The HTTP private override is exact, non-production-only, and never permits reserved/invalid addresses.
@@ -50,11 +50,11 @@ Violating one of these is a bug even if `typecheck` and `lint` pass.
 
 ## 5. Current contracts and traps for reviewers
 
-- **Both loader entry points are supported.** `register-app-loader.mjs` bootstraps shared hooks through `module.register()`; `radof-mcp-loader.mjs` reads/transpiles TypeScript directly instead of delegating unknown `.ts` files to Node. Both resolve `@/`, nested extensionless relative imports, and directory indexes on Node 20/22. Package scripts supply `--conditions=react-server`; tests use the real `server-only` package, never a shim.
+- **Both loader entry points are supported.** `register-app-loader.mjs` bootstraps shared hooks through `module.register()`; `kirin-mcp-loader.mjs` reads/transpiles TypeScript directly instead of delegating unknown `.ts` files to Node. Both resolve `@/`, nested extensionless relative imports, and directory indexes on Node 20/22. Package scripts supply `--conditions=react-server`; tests use the real `server-only` package, never a shim.
 - **Security tests exercise production controls.** Loader/registry, CLI, address classifier, HTTP transport/adapters, approval token, CSRF, and policy tests need no database or public network. Orchestrator tests migrate a unique scratch SQLite file, clear all remote database aliases, seed synthetic owner/requester rows, and prove real CAS/idempotency/one-execution behavior. Do not replace this with a developer database or a large ESM mock.
 - **`.env.example` has an automated but bounded gate.** `tests/env-example.test.mjs` scans literal `process.env.NAME` and bracket-string reads under `src/` and `scripts/`. Dynamic provider key slots and computed flags still require human review; extra documented entries are allowed.
 - **Phase 0 egress is deliberately narrow.** DNS/all-address/pinned-transport/manual-redirect guards cover `http.browse` and `http.request`, not media, provider, or Agent-Swarm egress. CLI realpath checks and a minimal child environment are not a container sandbox, and an allowlisted binary remains trusted code.
-- **The DB filename differs by layer:** `.env.example` says `file:./ratih-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./ratih.db`. Env wins, so it is harmless—and permanently confusing.
+- **The DB filename differs by layer:** `.env.example` says `file:./kirin-ai.db`; `src/db/index.ts` and `drizzle.config.ts` default to `file:./kirin.db`. Env wins, so it is harmless—and permanently confusing.
 - **Money is whole rupiah in a column named `*_minor`.** IDR has no circulating minor unit, so the value is correct and the *name* lies. Never divide by 100.
 - **Historical verification notes are not current evidence.** Dated README sections retain their original route/test counts. Use the final PR head and the Node 20/22 workflow for current claims. The pre-existing critical npm audit item is separately owned; Phase 0 does not claim to remediate it.
 
@@ -68,10 +68,10 @@ npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm test               # 89 top-level tests / 196 total test cases on the Phase 0 head
 npm run build          # 31 pages + 21 API routes on the Phase 0 head
-export DATABASE_URL="file:/tmp/radof-agent-scratch.db" # use a new path
+export DATABASE_URL="file:/tmp/kirin-agent-scratch.db" # use a new path
 unset TURSO_DATABASE_URL TURSO_AUTH_TOKEN DATABASE_AUTH_TOKEN
 npm run db:migrate
-npm run radof-tool -- health --json
+npm run kirin-tool -- health --json
 ```
 
 `.github/workflows/ci.yml` runs this blocking matrix on Node 20 and 22. The `ci` workflow must be green on the PR head; a successful health command does not prove that default-disabled capabilities are on or that production approval/CI/review gates have been satisfied.

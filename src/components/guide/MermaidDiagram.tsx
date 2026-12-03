@@ -35,7 +35,7 @@ export function MermaidDiagram({ chart, title, caption }: { chart: string; title
 
   useEffect(() => {
     let cancelled = false;
-    const id = `radof-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}-${++renderSequence}`;
+    const id = `kirin-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}-${++renderSequence}`;
     (async () => {
       try {
         const rendered = await renderMermaidSvg(id, chart, "guide-light");

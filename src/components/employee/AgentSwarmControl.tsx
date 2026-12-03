@@ -108,8 +108,8 @@ export default function AgentSwarmControl() {
         ) : null}
         {data ? (
           <>
-            <p className="text-[10px] text-ink-3">Department: <span className="font-semibold text-ink-2">{data.department}</span>. Link existing Agent Swarm workers to active RATIH employees in this department; each worker may use a different model/harness.</p>
-            {data.runtimeStatus !== "connected" ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">Agent Swarm is {data.runtimeStatus === "unavailable" ? "unavailable" : "not configured"}. RATIH&apos;s manual local handoff queue is available below; queued work will not be replayed to Agent Swarm when it returns.</p> : null}
+            <p className="text-[10px] text-ink-3">Department: <span className="font-semibold text-ink-2">{data.department}</span>. Link existing Agent Swarm workers to active KIRIN employees in this department; each worker may use a different model/harness.</p>
+            {data.runtimeStatus !== "connected" ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">Agent Swarm is {data.runtimeStatus === "unavailable" ? "unavailable" : "not configured"}. KIRIN&apos;s manual local handoff queue is available below; queued work will not be replayed to Agent Swarm when it returns.</p> : null}
             {!data.dispatchEnabled ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">Advisory task dispatch is disabled until an operator verifies that the isolated Agent Swarm runtime enforces a read-only worker policy. Mapping and model settings do not grant write authority.</p> : null}
             {(data.runtimeStatus !== "connected" || !data.dispatchEnabled) ? <LocalFallbackDesk /> : null}
             <div className="mt-3 space-y-2">
@@ -125,7 +125,7 @@ export default function AgentSwarmControl() {
                     {assignableAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {agent.status || "unknown"}</option>)}
                     {!assignableAgents.length ? <option value="">No unlinked {role === "lead" ? "lead" : "worker"} agents</option> : null}
                   </select>
-                  <select className="field min-w-0 py-2 text-[11px]" value={selectedEmployee} onChange={(event) => setSelectedEmployee(event.target.value)} aria-label="RATIH department employee">
+                  <select className="field min-w-0 py-2 text-[11px]" value={selectedEmployee} onChange={(event) => setSelectedEmployee(event.target.value)} aria-label="KIRIN department employee">
                     {data.employees.filter((employee) => role === "lead" ? employee.isCurrent : !employee.isCurrent).map((employee) => <option key={employee.accountId} value={employee.accountId}>{employee.fullName} · {employee.ratihAgentName}</option>)}
                   </select>
                   <button type="button" className="btn btn-primary justify-center px-3 py-2 text-[11px]" disabled={saving || !selectedAgent || !selectedEmployee} onClick={() => void mutate({ action: "map", swarmAgentId: selectedAgent, employeeAccountId: Number(selectedEmployee), role }, "Agent linked to this department.")}>
@@ -138,7 +138,7 @@ export default function AgentSwarmControl() {
                 </div>
               </div>
             ) : null}
-            {workerCount < data.minimumWorkers ? <p className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[10px] leading-relaxed text-amber-900"><CircleAlert size={13} className="mt-0.5 shrink-0" /> Link at least three active worker agents to satisfy the configured swarm minimum. Worker containers are provisioned by the isolated Agent Swarm runtime, not by the RATIH app container.</p> : null}
+            {workerCount < data.minimumWorkers ? <p className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[10px] leading-relaxed text-amber-900"><CircleAlert size={13} className="mt-0.5 shrink-0" /> Link at least three active worker agents to satisfy the configured swarm minimum. Worker containers are provisioned by the isolated Agent Swarm runtime, not by the KIRIN app container.</p> : null}
             {workerCount >= data.minimumWorkers && (!hasLead || distinctWorkerModels < data.minimumWorkers) ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">Before dispatch, map your department lead and configure at least three workers with distinct model IDs. Current: {distinctWorkerModels} distinct worker model{distinctWorkerModels === 1 ? "" : "s"}.</p> : null}
             {notice ? <p role="status" className="mt-2 text-[10px] font-semibold text-mint-800">{notice}</p> : null}
           </>

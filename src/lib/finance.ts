@@ -26,7 +26,7 @@ import type {
 import { FINANCE_CATEGORIES, REVENUE_STREAMS } from "./types";
 
 export const FINANCE_CURRENCY = "IDR";
-export const FINANCE_VIEW_COOKIE = "radof-finance-view";
+export const FINANCE_VIEW_COOKIE = "kirin-finance-view";
 
 /** 10 trillion rupiah — a ceiling that still fits a 53-bit integer. */
 export const MAX_MONEY_MINOR = 10_000_000_000_000;

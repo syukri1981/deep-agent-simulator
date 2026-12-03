@@ -187,9 +187,9 @@ export const GUIDE_DIAGRAMS: GuideDiagram[] = [
   {
     key: "governance",
     title: "Who may change the project board",
-    caption: "The radof-project-role cookie selects a simulated view, not an identity. Every rule is re-read server-side.",
+    caption: "The kirin-project-role cookie selects a simulated view, not an identity. Every rule is re-read server-side.",
     chart: `flowchart TD
-  A["Operator view<br/>radof-project-role cookie"] --> B{"CTO view?"}
+  A["Operator view<br/>kirin-project-role cookie"] --> B{"CTO view?"}
   B -->|yes| C["Open or archive any project<br/>including priority 1 and 2"]
   C --> D["Ask IT Management for a status update"]
   B -->|no| E["IT Management<br/>Manager, GM and VP"]

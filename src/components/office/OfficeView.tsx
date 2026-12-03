@@ -561,7 +561,7 @@ export default function OfficeView({
   const [visitorName, setVisitorName] = useState<string | null>(null);
   useEffect(() => {
     try {
-      const stored = window.sessionStorage.getItem("radof.visitor");
+      const stored = window.sessionStorage.getItem("kirin.visitor");
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (stored) setVisitorName(stored);
     } catch {
@@ -571,7 +571,7 @@ export default function OfficeView({
   const onCheckedIn = useCallback((v: VisitorDTO) => {
     setVisitorName(v.fullName);
     try {
-      window.sessionStorage.setItem("radof.visitor", v.fullName);
+      window.sessionStorage.setItem("kirin.visitor", v.fullName);
     } catch {
       /* storage unavailable */
     }
@@ -1006,7 +1006,7 @@ function Overview({
     <div className="space-y-7 p-5">
       <div>
         <p className="eyebrow">Headquarters</p>
-        <h1 className="mt-2 font-display text-[28px] leading-[1.05] font-bold tracking-tight">RADOF-Ai office</h1>
+        <h1 className="mt-2 font-display text-[28px] leading-[1.05] font-bold tracking-tight">KIRIN office</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
           Pick a room marker or a bot in the scene to look closer. Everyone works nine hours around a one-hour midday
           break.

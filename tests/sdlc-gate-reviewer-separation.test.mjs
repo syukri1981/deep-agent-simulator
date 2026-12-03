@@ -75,7 +75,7 @@ test("reviewer separation resolves identity and configured model slots server-si
       // Advisory rows are excluded from authorship and deliverable evidence.
       await db.insert(schema.projectReports).values({
         projectId: 11, phase: "planning", kind: "review", body: "{}", source: "model",
-        sourceLabel: "ratih-advisory-grading.v1", authorId: 12,
+        sourceLabel: "kirin-advisory-grading.v1", authorId: 12,
       });
       await db.insert(schema.sdlcArtifacts).values({
         projectId: 11, phase: "planning", path: "gate-advisory/digest/12/1", version: 1,

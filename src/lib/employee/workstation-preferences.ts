@@ -50,7 +50,7 @@ export interface SmartWorkstationPreferences {
 
 export const DEFAULT_DISPLAY_CONTENT: SmartDisplayContent = {
   kind: "html",
-  content: "<main style=\"height:100%;display:grid;place-content:center;text-align:center;background:linear-gradient(135deg,#153e35,#24785e);color:#f0fff8;font-family:system-ui;padding:2rem\"><p style=\"letter-spacing:.2em;text-transform:uppercase\">RATIH · SMART WORKSTATION</p><h1 style=\"font-size:3rem;margin:.2em 0\">Your private room</h1><p>Choose a screen to display HTML, a URL, or a Mermaid diagram.</p></main>",
+  content: "<main style=\"height:100%;display:grid;place-content:center;text-align:center;background:linear-gradient(135deg,#153e35,#24785e);color:#f0fff8;font-family:system-ui;padding:2rem\"><p style=\"letter-spacing:.2em;text-transform:uppercase\">KIRIN · SMART WORKSTATION</p><h1 style=\"font-size:3rem;margin:.2em 0\">Your private room</h1><p>Choose a screen to display HTML, a URL, or a Mermaid diagram.</p></main>",
 };
 
 export const DEFAULT_ROOM_ITEMS: SmartRoomItem[] = [

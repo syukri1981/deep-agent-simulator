@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthDisabled } from "./lib/auth/session-rules";
 
-const STAFF_SESSION_COOKIE = "radof-session";
+const STAFF_SESSION_COOKIE = "kirin-session";
 
 /** Public or self-authenticating ingress paths; every other path requires a staff session. */
 function isPublicPath(pathname: string): boolean {

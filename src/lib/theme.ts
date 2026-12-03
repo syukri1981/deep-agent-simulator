@@ -5,7 +5,7 @@ export type ThemeSettings = {
 };
 
 export const DEFAULT_THEME: ThemeSettings = { theme: "dark", customColor: "#8961d8", randomHue: 190 };
-const KEY = "radof-theme";
+const KEY = "kirin-theme";
 
 // Keep validation in one place for both the pre-hydration script and client updates.
 export function normalizeTheme(value: unknown): ThemeSettings {
@@ -40,4 +40,4 @@ export function saveTheme(settings: ThemeSettings) {
 }
 
 // Executed before hydration to avoid a flash of the default theme. All values are validated.
-export const themeInitScript = `try { const normalizeTheme = ${normalizeTheme.toString()}; const colorHue = ${colorHue.toString()}; const settings = normalizeTheme(JSON.parse(localStorage.getItem("radof-theme") || "null")); const root = document.documentElement; root.dataset.theme = settings.theme; root.style.setProperty("--theme-hue", String(settings.theme === "custom" ? colorHue(settings.customColor) : settings.theme === "contrast" ? settings.randomHue : 260)); } catch (_) {}`;
+export const themeInitScript = `try { const normalizeTheme = ${normalizeTheme.toString()}; const colorHue = ${colorHue.toString()}; const settings = normalizeTheme(JSON.parse(localStorage.getItem("kirin-theme") || "null")); const root = document.documentElement; root.dataset.theme = settings.theme; root.style.setProperty("--theme-hue", String(settings.theme === "custom" ? colorHue(settings.customColor) : settings.theme === "contrast" ? settings.randomHue : 260)); } catch (_) {}`;

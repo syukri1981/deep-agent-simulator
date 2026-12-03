@@ -123,6 +123,6 @@ test("WP-C1 compatibility: flag-off works when async tables are absent and SQLit
       );
       assert.equal(probe.status, 0, probe.stderr || probe.stdout);
       assert.match(probe.stdout, /OLD_SCHEMA_FLAG_OFF_OK/);
-    }, "radof-async-compat-");
+    }, "kirin-async-compat-");
   });
 });

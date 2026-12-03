@@ -23,9 +23,9 @@ export function ThemeSwitcher({ placement = "default" }: { placement?: "default"
       applyTheme(next);
     };
     sync(new Event("init"));
-    window.addEventListener("radof-theme", sync);
+    window.addEventListener("kirin-theme", sync);
     window.addEventListener("storage", sync);
-    return () => { window.removeEventListener("radof-theme", sync); window.removeEventListener("storage", sync); };
+    return () => { window.removeEventListener("kirin-theme", sync); window.removeEventListener("storage", sync); };
   }, []);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function ThemeSwitcher({ placement = "default" }: { placement?: "default"
     setSettings(next);
     applyTheme(next);
     saveTheme(next);
-    window.dispatchEvent(new CustomEvent("radof-theme", { detail: next }));
+    window.dispatchEvent(new CustomEvent("kirin-theme", { detail: next }));
   }
 
   return (
@@ -74,7 +74,7 @@ export function ThemeSwitcher({ placement = "default" }: { placement?: "default"
           <p className="mt-1 text-xs leading-relaxed text-ink-3">Your color sets the palette hue; shades are adjusted for readability.</p>
         </div>}
         {settings.theme === "contrast" && <button type="button" className="btn btn-outline btn-sm mt-4 w-full" onClick={() => update({ ...settings, randomHue: (settings.randomHue + 35 + Math.floor(Math.random() * 290)) % 360 })}><Shuffle size={15} aria-hidden="true" /> Shuffle color</button>}
-        <p className="mt-4 text-xs text-ink-3">Saved on this device · RADOF-Ai 1.0.0</p>
+        <p className="mt-4 text-xs text-ink-3">Saved on this device · KIRIN 1.0.0</p>
       </section>}
     </div>
   );
