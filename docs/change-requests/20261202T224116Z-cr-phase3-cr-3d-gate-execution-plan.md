@@ -2,7 +2,14 @@
 
 ```text
 Version:    20261202T224116Z
-Status:     draft — planning-only, awaiting owner approval
+Status:     approved for execution by the owner (2026-12-03 UTC) — RETROACTIVE: the owner
+            ratified §11 D1–D7 after implementation began, so Stage 2's pre-implementation
+            approval was not met in order; recorded in
+            docs/change-requests/20261203T021733Z-cr-phase3-cr-3d-owner-decisions.md.
+            D6 is ratified as (c) — the guard is judged NOT proven — so both gate flags stay
+            off and enablement needs F-3D-2. Mandatory human security review of
+            src/lib/project-phase-service.ts is still outstanding. Body text below is
+            unchanged: this field is a status update, not a rewrite (workflow P5).
 Supersedes: none
 CR Issue:   #22 (CR-3D); Phase 3 tracking #18; prerequisite #19 (CR-3A, merged via PR #25)
 ADR:        docs/adr/20261202T122347Z-adr-0005-phase3-multi-agent-sdlc-gate-governance.md

@@ -19,7 +19,9 @@ import type { GateEvaluation, GateFinding } from "./evaluate";
 export const GATE_REASON_MAX_CHARS = 1_000;
 export const GATE_SCOPE_MAX_BYTES = 4_096;
 export const GATE_EVALUATION_MAX_BYTES = 16_384;
-export const GATE_DECISION_MAX_TTL_MS = 72 * 60 * 60 * 1000;
+/** Owner Decision 3 (2026-12-03): a gate decision may live at most 48 h beyond creation. */
+export const GATE_DECISION_MAX_TTL_MS = 48 * 60 * 60 * 1000;
+/** Owner Decision 4 (2026-12-03): a staff risk acceptance may live at most 72 h beyond creation. */
 export const GATE_RISK_MAX_TTL_MS = 72 * 60 * 60 * 1000;
 export const GATE_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 

@@ -14,10 +14,12 @@ const digest = "a".repeat(64);
 test("append-only decision and risk ledgers enforce expiry, revocation, and exact scope", async () => {
   await withScratchDatabase(async ({ db, schema }) => {
     const ledger = await import("@/lib/sdlc-harness/gates/ledger");
-    await db.insert(schema.aiModels).values({ id: 1, label: "M", provider: "openai", modelId: "m", keySlot: null });
-    await db.insert(schema.agents).values({ id: 1, name: "CEO", title: "CEO", rank: "ceo", tier: "c_level", room: "office", modelId: 1, isOwner: true });
-    await db.insert(schema.authUsers).values({ id: 1, agentId: 1, username: "owner", passwordHash: "h", passwordSalt: "s", isActive: true, isOperator: true });
-    await db.insert(schema.projects).values({ id: 1, code: "P", name: "Project", startDate: "2026-01-01", dueDate: "2027-01-01" });
+    // `@/db` is an ESM singleton, so every withScratchDatabase in one file shares the first
+    // scratch connection; idempotent fixtures keep this test order-independent.
+    await db.insert(schema.aiModels).values({ id: 1, label: "M", provider: "openai", modelId: "m", keySlot: null }).onConflictDoNothing();
+    await db.insert(schema.agents).values({ id: 1, name: "CEO", title: "CEO", rank: "ceo", tier: "c_level", room: "office", modelId: 1, isOwner: true }).onConflictDoNothing();
+    await db.insert(schema.authUsers).values({ id: 1, agentId: 1, username: "owner", passwordHash: "h", passwordSalt: "s", isActive: true, isOperator: true }).onConflictDoNothing();
+    await db.insert(schema.projects).values({ id: 1, code: "P", name: "Project", startDate: "2026-01-01", dueDate: "2027-01-01" }).onConflictDoNothing();
 
     await withEnv(env, async () => {
       const now = new Date("2026-12-02T12:00:00Z");
@@ -93,6 +95,49 @@ test("append-only decision and risk ledgers enforce expiry, revocation, and exac
       await assert.rejects(() => ledger.revokeRiskAcceptance(db, {
         target: revokedRisk, actor, reason: "again", createdAt: now,
       }), /Only an acceptance/);
+
+      // Owner-ratified TTL caps (CR-3D decisions 3 and 4, 2026-12-03): 48h for decisions,
+      // 72h for risk acceptances. Inclusive at the cap, refused one minute over, so a later
+      // widening has to be an explicit decision instead of an edit to a constant.
+      const HOUR = 60 * 60 * 1000;
+      assert.equal(ledger.GATE_DECISION_MAX_TTL_MS, 48 * HOUR);
+      assert.equal(ledger.GATE_RISK_MAX_TTL_MS, 72 * HOUR);
+      const ttlDecision = (ttlMs) => ledger.appendGateDecision(db, {
+        projectId: 1, phase: "planning", decision: "approved", evidenceDigest: digest,
+        criteriaMethod: evaluation.method, evaluationJson: ledger.decisionEvaluationJson(evaluation),
+        reviewerAgentId: null, reviewerName: null, reviewerModelJson: null, actor,
+        reason: "Bounded decision.", createdAt: now, expiresAt: new Date(now.getTime() + ttlMs),
+      });
+      await ttlDecision(48 * HOUR);
+      await ttlDecision(6 * HOUR);
+      await assert.rejects(() => ttlDecision(48 * HOUR + 60_000), /exceeds the approved maximum/);
+      await assert.rejects(() => ttlDecision(72 * HOUR), /exceeds the approved maximum/,
+        "the pre-decision 72h allowance must no longer be accepted");
+      await ledger.appendRiskAcceptance(db, {
+        projectId: 1, phase: "planning", evidenceDigest: digest, verdict: "failed",
+        criterionId: finding.criterionId, scope, actor, reason: "Exact finding, long window.",
+        createdAt: now, expiresAt: new Date(now.getTime() + 72 * HOUR),
+      });
+      await assert.rejects(() => ledger.appendRiskAcceptance(db, {
+        projectId: 1, phase: "planning", evidenceDigest: digest, verdict: "failed",
+        criterionId: "planning.verification-verdict:2", scope: { linkIds: [2] }, actor,
+        reason: "Too long.", createdAt: now, expiresAt: new Date(now.getTime() + 72 * HOUR + 60_000),
+      }), /exceeds the approved maximum/);
+      // Expiry is optional: the fence against stale evidence is the guard recomputing the
+      // digest, so a digest change invalidates an unexpired decision by itself.
+      const unbounded = await ledger.appendGateDecision(db, {
+        projectId: 1, phase: "planning", decision: "approved", evidenceDigest: digest,
+        criteriaMethod: evaluation.method, evaluationJson: ledger.decisionEvaluationJson(evaluation),
+        reviewerAgentId: null, reviewerName: null, reviewerModelJson: null, actor,
+        reason: "Digest-bound, no TTL.", createdAt: now, expiresAt: null,
+      });
+      assert.equal(unbounded.expiresAt, null);
+      assert.equal(ledger.usableApproval([unbounded], {
+        projectId: 1, phase: "planning", evidenceDigest: "b".repeat(64), nowMs: now.getTime() + 60_000,
+      }), null, "a changed digest must not authorize an unexpired decision");
+      assert.equal(ledger.usableApproval([unbounded], {
+        projectId: 1, phase: "planning", evidenceDigest: digest, nowMs: now.getTime() + 60_000,
+      })?.id, unbounded.id);
     });
 
     await withEnv({ ...env, SDLC_RISK_ACCEPTANCE_ENABLED: undefined }, async () => {

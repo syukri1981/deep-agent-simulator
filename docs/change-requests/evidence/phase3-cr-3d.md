@@ -188,6 +188,32 @@ path does not query the gate tables. Reverting the implementation commits also r
 additive code; the additive tables may remain inert, consistent with the approved rollback
 model.
 
+## Owner decision ratification (2026-12-03)
+
+§11 Decisions 1–7 are recorded in
+`docs/change-requests/20261203T021733Z-cr-phase3-cr-3d-owner-decisions.md`, including that the
+ratification is retroactive (implementation preceded Stage 2 approval). Outcome against this
+implementation:
+
+* **Ratified as built (no code change):** D1 (risk flag subordinate, exact-literal, both default
+  off), D4 (per project/phase/digest/criterion/verdict, bounded scope, staff-only, ≤72 h),
+  D5 (all seven phases gated for `completed`, auto-start behind the same guard), D7 baseline
+  (deterministic/local advisory in `project_reports` under the reserved `source_label`, ≤3 repairs
+  then human). D2 is built **stricter** than the chosen (c): missing or dangling model metadata
+  blocks instead of being ignored, so it keeps the plan's fail-closed default; relaxing it is
+  deferred to the owner as F-3D-3.
+* **Changed by D3:** `GATE_DECISION_MAX_TTL_MS` 72 h → **48 h**, enforced at the ledger write and in
+  the staff action. The cap is inclusive and the boundary is now asserted in
+  `tests/sdlc-gate-ledger.test.mjs`, alongside `GATE_RISK_MAX_TTL_MS === 72 h`. No other TTL constant
+  and no flag-off path is affected.
+* **D7 model-advisory half:** not delivered — `gates/**` makes no provider call, so there is no
+  separate flag to gate. Tracked as F-3D-1.
+* **D6 recorded as (c) — not proven:** `BEGIN IMMEDIATE` + conditional write passed the concurrency
+  test, but the plan requires that *and* the security review, plus deployment-topology evidence this
+  workspace cannot produce. Both flags therefore stay off in every environment; enablement needs
+  F-3D-2 (CAS column or deployment-wide serialization). The dormant code is left in place because
+  the flag-off path is asserted byte-identical to the legacy writer.
+
 ## Security review and remaining gates
 
 - **Human security review is not recorded in this workspace.** The mandatory review of the
