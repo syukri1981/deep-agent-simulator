@@ -154,9 +154,12 @@ structure check above.
 
 ### Not proven by this workspace
 
-- `verify (20)` on head `75d96a6` was still `in_progress` when this section was written; the same
-  job passed on `b96388f` in 2m34s. Treat the CR-3D CI acceptance criterion as green only on the
-  head where both matrix legs complete.
+- CI is green on the head these commands were run at, not merely on an earlier commit: on `c750811`
+  run `47015884795` completed all six jobs — `verify (20)` pass 3m2s, `verify (22)` pass 2m34s,
+  `sandbox-verify` pass 14s, `sandbox-topology` pass 33s, `sidecar-verify` pass 38s,
+  `sidecar-topology` pass 38s. An earlier run of `verify (20)` on `75d96a6` had stayed
+  `in_progress` for over an hour before being superseded, so each head's own check list is treated
+  as the authority rather than a carried-over green.
 - Authenticated `/guide` and `/dashboard` HTML, a real browser flow, staging, canary, provider-backed
   advisory calls, and flag enablement in any environment: not run here.
 - Branch protection: `GET /repos/…/branches/main/protection` returned `403 Resource not accessible
