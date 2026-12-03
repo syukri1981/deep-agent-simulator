@@ -1505,3 +1505,28 @@ export const phaseRiskAcceptances = sqliteTable("phase_risk_acceptances", {
   index("phase_risk_acceptances_digest_idx").on(t.projectId, t.phase, t.evidenceDigest),
   uniqueIndex("phase_risk_acceptances_revokes_once_idx").on(t.revokesAcceptanceId),
 ]);
+
+/**
+ * Phase 3F: append-only CR workflow status ledger (D-F5(a)).
+ * Application code must only insert and read; never UPDATE or DELETE rows.
+ */
+export const crWorkflowEvents = sqliteTable("cr_workflow_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  crKey: text("cr_key").notNull(),
+  issueNumber: integer("issue_number").notNull(),
+  projectId: integer("project_id").notNull().references(() => projects.id),
+  sequence: integer("sequence").notNull(),
+  stage: text("stage").notNull(),
+  eventType: text("event_type").notNull(),
+  actorKind: text("actor_kind", { enum: ["human", "child_agent", "system"] }).notNull(),
+  actorUserId: integer("actor_user_id").references(() => authUsers.id),
+  actorAgentId: integer("actor_agent_id").references(() => agents.id),
+  planPath: text("plan_path"),
+  planSha256: text("plan_sha256"),
+  prHeadSha: text("pr_head_sha"),
+  detailJson: text("detail_json", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (t) => [
+  uniqueIndex("cr_workflow_events_cr_seq_idx").on(t.crKey, t.sequence),
+  index("cr_workflow_events_project_stage_idx").on(t.projectId, t.stage),
+]);
