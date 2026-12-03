@@ -34,7 +34,8 @@ export type AsyncAdmissionResult =
   | { ok: false; code: string };
 
 const CONTROL_ID = "__sdlc_async_pause_control__";
-const TERMINAL = ["succeeded", "failed", "cancelled", "timed_out", "dead_letter"];
+export const ASYNC_TERMINAL_STATUSES = ["succeeded", "failed", "cancelled", "timed_out", "dead_letter"] as const;
+const TERMINAL: readonly string[] = ASYNC_TERMINAL_STATUSES;
 const BATCH_SIZE = 32;
 const LEASE_MS = 30_000;
 const BUSY_RETRIES = 10;
@@ -47,14 +48,20 @@ async function now(tx: Tx): Promise<number> {
 }
 
 /** Change a task using its version as a CAS; event and row commit or roll back together. */
-async function transition(tx: Tx, row: Row, patch: Partial<typeof tasks.$inferInsert>, event: string, at: number): Promise<boolean> {
+async function transition(tx: Tx, row: Row, patch: Partial<typeof tasks.$inferInsert>, event: string, at: number, detail = ""): Promise<boolean> {
   const changed = await tx.update(tasks).set({ ...patch, version: row.version + 1, updatedAt: at })
     .where(and(eq(tasks.id, row.id), eq(tasks.version, row.version), eq(tasks.status, row.status)))
     .returning({ id: tasks.id });
   if (!changed.length) return false;
-  await tx.insert(events).values({ taskId: row.id, sequence: row.version + 1, event: `sdlc.async.${event}`, createdAt: at });
+  await tx.insert(events).values({ taskId: row.id, sequence: row.version + 1, event: `sdlc.async.${event}`, detail, createdAt: at });
   return true;
 }
+
+export async function readAsyncNow(tx: Tx): Promise<number> { return now(tx); }
+export async function transitionAsyncTask(tx: Tx, row: Row, patch: Partial<typeof tasks.$inferInsert>, event: string, at: number, detail = ""): Promise<boolean> {
+  return transition(tx, row, patch, event, at, detail);
+}
+export async function runInAsyncTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { return withTx(fn); }
 
 async function getTask(tx: Tx, id: string): Promise<Row | undefined> {
   const [row] = await tx.select().from(tasks).where(eq(tasks.id, id)).limit(1);
@@ -245,10 +252,10 @@ export async function completeTask(id: string, token: string, attempt: number, o
 }
 
 /** Finish cancellation as a ledger checkpoint; it does not certify external abort. */
-export async function settleCancellations(): Promise<number> {
+export async function settleCancellations(opts?: { nowMs?: number }): Promise<number> {
   if (!asyncTasksEnabled()) return 0;
   return withTx(async (tx) => {
-    const at = await now(tx);
+    const at = positiveInt(opts?.nowMs) ? opts.nowMs : await now(tx);
     const rows = await tx.select().from(tasks).where(and(eq(tasks.kind, "task"), eq(tasks.status, "cancel_requested"), gt(tasks.deadlineAt, at))).limit(BATCH_SIZE);
     let count = 0;
     for (const row of rows) {
@@ -269,9 +276,9 @@ export async function reconcileBatch(): Promise<{ timedOut: number; expired: num
 
 /** Bounded deadline-only maintenance: trusted operators must authorize invocation externally.
  * Unlike claims, it remains available with flags off for draining existing rows. */
-export async function sweepDeadlines(): Promise<number> {
+export async function sweepDeadlines(opts?: { nowMs?: number }): Promise<number> {
   return withTx(async (tx) => {
-    const at = await now(tx);
+    const at = positiveInt(opts?.nowMs) ? opts.nowMs : await now(tx);
     const rows = await tx.select().from(tasks).where(and(eq(tasks.kind, "task"), inArray(tasks.status, ["queued", "running", "paused", "cancel_requested"]), lte(tasks.deadlineAt, at))).limit(BATCH_SIZE);
     let count = 0;
     for (const row of rows) {

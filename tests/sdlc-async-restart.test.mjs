@@ -13,6 +13,7 @@ const flags = { SDLC_ASYNC_TASKS_ENABLED: "true", SDLC_DELEGATION_ENABLED: "true
 test("real killed claimant is fenced after simulated expiry; two processes race a claim", { timeout: spawnTestTimeout(30_000) }, async () => {
   await withScratchDatabase(async ({ db, schema, databaseUrl }) => withEnv(flags, async () => {
     const loaded = await import("@/lib/sdlc-harness/async/tasks");
+    const runner = await import("@/lib/sdlc-harness/async/runner");
     await db.insert(schema.agents).values([
       { id: 1, name: "Parent", title: "Manager", rank: "manager", tier: "management", room: "office" },
       { id: 2, name: "Child", title: "Staff", rank: "staff", tier: "employee", room: "office" },
@@ -46,6 +47,64 @@ test("real killed claimant is fenced after simulated expiry; two processes race 
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     }
+
+    // §8.3 row 1 (safe-retry reclaim path): real SIGKILL on attempt 1 -> deterministic simulated
+    // lease expiry -> safe reclaim (running -> queued) -> attempt 2 -> attempt 3 -> exhausted dead_letter.
+    const admittedSafe = await loaded.admitTask({
+      parentKey: "parent",
+      launchKey: "safe-crash",
+      idempotencyKey: "safe-crash",
+      bodyHash: "hash-safe",
+      projectId: 1,
+      parentAgentId: 1,
+      childAgentId: 2,
+      maxAttempts: 3,
+    });
+    assert.equal(admittedSafe.ok, true);
+    const safeChild = spawn(process.execPath, ["--conditions=react-server", "--import", "./scripts/register-app-loader.mjs", "tests/support/sdlc-async-claim-child.mjs", admittedSafe.taskId], { env, stdio: ["ignore", "pipe", "pipe"] });
+    try {
+      const { result: claim1 } = await readJsonLine(safeChild, { label: "claimant(safe-crash)" });
+      assert.equal(claim1.ok, true);
+      assert.equal(claim1.attempt, 1);
+      const exitedSafe = once(safeChild, "exit");
+      assert.equal(safeChild.kill("SIGKILL"), true);
+      const [, signalSafe] = await exitedSafe;
+      assert.equal(signalSafe, "SIGKILL");
+
+      // Deterministic simulated lease expiry after real SIGKILL.
+      await db.update(schema.agentAsyncTasks).set({ claimExpiresAt: 1 }).where(eq(schema.agentAsyncTasks.id, admittedSafe.taskId));
+      const r1 = await runner.reconcileExpiredClaimsWithPolicy({ isRetrySafe: (row) => row.id === admittedSafe.taskId });
+      assert.deepEqual(r1, { reclaimed: 1, deadLettered: 0 });
+      assert.equal((await loaded.completeTask(admittedSafe.taskId, claim1.token, claim1.attempt, "succeeded")).code, "stale");
+
+      // Attempt 2 -> simulated expiry -> reclaimed back to queued.
+      const claim2 = await loaded.claimTask(admittedSafe.taskId);
+      assert.equal(claim2.ok, true);
+      assert.equal(claim2.attempt, 2);
+      await db.update(schema.agentAsyncTasks).set({ claimExpiresAt: 1 }).where(eq(schema.agentAsyncTasks.id, admittedSafe.taskId));
+      const r2 = await runner.reconcileExpiredClaimsWithPolicy({ isRetrySafe: (row) => row.id === admittedSafe.taskId });
+      assert.deepEqual(r2, { reclaimed: 1, deadLettered: 0 });
+
+      // Attempt 3 (= maxAttempts) -> simulated expiry -> dead_letter (exhausted).
+      const claim3 = await loaded.claimTask(admittedSafe.taskId);
+      assert.equal(claim3.ok, true);
+      assert.equal(claim3.attempt, 3);
+      await db.update(schema.agentAsyncTasks).set({ claimExpiresAt: 1 }).where(eq(schema.agentAsyncTasks.id, admittedSafe.taskId));
+      const r3 = await runner.reconcileExpiredClaimsWithPolicy({ isRetrySafe: (row) => row.id === admittedSafe.taskId });
+      assert.deepEqual(r3, { reclaimed: 0, deadLettered: 1 });
+
+      const [finalSafe] = await db.select().from(schema.agentAsyncTasks).where(eq(schema.agentAsyncTasks.id, admittedSafe.taskId));
+      assert.equal(finalSafe.status, "dead_letter");
+      assert.equal(finalSafe.attempt, 3);
+      assert.equal(finalSafe.errorCode, "exhausted");
+      assert.equal(finalSafe.resumeStatus, "pending");
+      const safeEvents = await db.select().from(schema.agentAsyncTaskEvents).where(eq(schema.agentAsyncTaskEvents.taskId, admittedSafe.taskId));
+      assert.equal(safeEvents.filter((event) => event.event === "sdlc.async.reclaimed").length, 2);
+      assert.equal(safeEvents.filter((event) => event.event === "sdlc.async.dead_letter_escalation").length, 1);
+    } finally {
+      if (safeChild.exitCode === null && safeChild.signalCode === null) safeChild.kill("SIGKILL");
+    }
+
     await db.insert(schema.agentAsyncTasks).values({ id: "race", parentKey: "parent", launchKey: "race", idempotencyKey: "race", bodyHash: "hash", projectId: 1, parentAgentId: 1, childAgentId: 2, status: "queued", deadlineAt: Date.now() + 600000, createdAt: Date.now(), updatedAt: Date.now() });
     const racers = [1, 2].map(() => spawn(process.execPath, ["--conditions=react-server", "--import", "./scripts/register-app-loader.mjs", "tests/support/sdlc-async-claim-child.mjs", "race"], { env, stdio: ["ignore", "pipe", "pipe"] }));
     try {
