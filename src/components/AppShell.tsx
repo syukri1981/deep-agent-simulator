@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Wallet,
+  Workflow,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -81,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/contexts", label: "Context", icon: ScrollText },
       { href: "/ai-calls", label: "AI Calls", icon: Activity },
       { href: "/chat-tool-gates", label: "Tool Gates", icon: ShieldCheck },
+      { href: "/sdlc-simulator", label: "SDLC Sim", icon: Workflow },
     ],
   },
   {
